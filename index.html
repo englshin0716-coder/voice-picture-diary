@@ -258,13 +258,15 @@ img, svg { max-width: 100%; }
 .fine { font-size: 12.5px; color: var(--muted); line-height: 1.55; margin-top: 10px; }
 p { line-height: 1.6; color: var(--ink-soft); font-size: 14.5px; }
 
+/* v1.2.1: 첫 화면 안내 박스 슬림화 — 마이크 버튼이 하단 탭바에 걸리지 않게 */
 .hero-card {
   background: linear-gradient(150deg, var(--paper) 0%, var(--paper-2) 55%, var(--butter) 140%);
-  padding: 18px 18px 16px;
+  padding: 10px 14px 9px;
+  margin-bottom: 12px;
 }
-.hero-line { font-size: 15px; color: var(--ink-soft); line-height: 1.65; }
+.hero-line { font-size: 14.5px; color: var(--ink-soft); line-height: 1.5; }
 .hero-line strong { color: var(--ink); font-weight: 800; }
-.hero-date { margin-top: 10px; font-size: 12.5px; font-weight: 700; color: var(--muted); letter-spacing: .01em; }
+.hero-date { margin-top: 3px; font-size: 12px; font-weight: 700; color: var(--muted); letter-spacing: .01em; }
 
 /* ============ 6. 버튼 · 칩 ============ */
 .btn {
@@ -491,8 +493,10 @@ p { line-height: 1.6; color: var(--ink-soft); font-size: 14.5px; }
 .seed-tag { display: inline-block; margin-left: 4px; padding: 1px 6px; border-radius: 999px; background: #FCEBC2; color: #7A5A22; font-size: 10.5px; font-weight: 800; vertical-align: 1px; }
 .art-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .art-actions .btn { flex: 1 1 auto; }
-.ai-row { align-items: center; }
-.ai-hint { flex: 1 1 190px; font-size: 12px; color: var(--muted); line-height: 1.45; }
+/* v1.2.1: AI 그림 그리기 버튼은 가로 꽉 차게, 설명은 버튼 아래 한 줄로 */
+.ai-row { flex-direction: column; align-items: stretch; gap: 6px; }
+.art-actions.ai-row .ai-btn { flex: 0 0 auto; width: 100%; }
+.ai-hint { flex: 0 0 auto; width: 100%; font-size: 12px; color: var(--muted); line-height: 1.45; text-align: center; }
 .btn.ai-btn.has-key { border-color: var(--accent); color: var(--accent-deep); font-weight: 800; }
 .btn.busy { opacity: .65; pointer-events: none; }
 
@@ -507,7 +511,7 @@ p { line-height: 1.6; color: var(--ink-soft); font-size: 14.5px; }
 .ai-prompt-box .field-label { margin: 0 0 7px; color: var(--ink-soft); font-size: 13.5px; }
 .ai-prompt-input {
   width: 100%;
-  min-height: 72px;
+  min-height: 130px;
   resize: vertical;
   display: block;
   border: 1.5px solid var(--line-strong);
@@ -874,7 +878,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   <!-- ================= 오늘 편지 ================= -->
   <section class="view active" id="view-write" role="tabpanel" aria-labelledby="tab-write">
     <div class="card hero-card">
-      <p class="hero-line">오늘 있었던 일, 하고 싶은 말, <strong>고마운 마음</strong>을 목소리로 말해 보세요. 그림일기 편지로 만들어 <strong>엄마·할머니·가족에게</strong> 보내 드릴 수 있어요.</p>
+      <p class="hero-line">오늘 있었던 일을 <strong>목소리로</strong> 말해 보세요</p>
       <p class="hero-date" id="todayLabel"></p>
     </div>
 
@@ -925,7 +929,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     </div>
 
     <div class="card">
-      <h2 class="card-title">4. 그림 넣기 <span class="card-sub">내장 스케치 · 사진 첨부 · (선택) AI 그림</span></h2>
+      <h2 class="card-title">4. 그림 넣기 <span class="card-sub">내장 스케치 · 사진 첨부 · AI 그림</span></h2>
       <div class="art-frame" id="artPreview"></div>
       <div class="art-badge-row" id="artBadgeRow"></div>
       <div class="field-label" id="styleLabel">그림 느낌</div>
@@ -938,7 +942,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       </div>
       <div class="ai-prompt-box" id="aiPromptBox">
         <label class="field-label" for="aiCustomPrompt">🎨 그림에 꼭 넣고 싶은 장면 (선택)</label>
-        <textarea id="aiCustomPrompt" class="ai-prompt-input" rows="2" maxlength="600" placeholder="예: 창밖엔 눈이 펑펑 오고, 따뜻한 부엌에서 엄마가 빨간 떡볶이를 만들고 아이는 웃으며 기다리는 모습"></textarea>
+        <textarea id="aiCustomPrompt" class="ai-prompt-input" rows="4" maxlength="600" placeholder="예: 창밖엔 눈이 펑펑 오고, 엄마가 빨간 떡볶이를 만들고 아이는 웃으며 기다리는 모습"></textarea>
         <div class="ai-prompt-actions">
           <button type="button" class="btn ghost prompt-mic-btn" id="promptMicBtn" aria-pressed="false" aria-label="그림에 넣을 장면 말로 입력">🎤 말로 입력</button>
           <button type="button" class="btn ghost" id="aiPromptFromDiaryBtn">일기 내용 불러오기</button>
@@ -949,10 +953,10 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       </div>
       <div class="art-actions ai-row">
         <button type="button" class="btn ghost ai-btn" id="aiDrawBtn">🤖 AI 그림 그리기</button>
-        <span class="ai-hint" id="aiHint">OpenAI 키가 있으면 일기 내용으로 진짜 AI 그림을 그려요</span>
+        <span class="ai-hint" id="aiHint">말한 장면을 진짜 동화 그림으로 그려 드려요</span>
       </div>
       <div class="notice info" id="aiStatus" hidden></div>
-      <p class="fine">API 키 없이도 내장 스케치·샘플 삽화·사진 첨부로 바로 완성돼요. 설정에 OpenAI 키를 넣으면 진짜 AI 그림도 자동으로 그려요.</p>
+      <p class="fine">내장 스케치·샘플 삽화·사진 첨부로도 멋진 그림일기 편지를 바로 만들 수 있어요.</p>
     </div>
 
     <div class="card preview-card" id="previewCard" hidden>
@@ -1218,19 +1222,19 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
 
   /* 오늘 편지 화면의 이야기 예시 버튼: 누르면 제목·본문·날씨·기분·샘플 삽화까지 한 번에 채워진다 */
   var SAMPLES = [
-    { label: '떡볶이 예시', key: 'tteokbokki', weather: '눈', mood: '행복', style: '수채화',
+    { label: '🍢 떡볶이', key: 'tteokbokki', weather: '눈', mood: '행복', style: '수채화',
       title: '할머니, 엄마랑 떡볶이 만들었어요',
       body: '오늘은 밖이 너무 추워서 집에 있었어요.\n창밖에는 하얀 눈이 펑펑 왔어요.\n엄마가 빨간 떡볶이를 보글보글 만들어 주셨어요.\n할머니도 따뜻하게 드시고 건강하세요!',
       text: '오늘은 밖이 너무 추워서 집에 있었어. 창밖에는 하얀 눈이 펑펑 왔어. 엄마가 빨간 떡볶이를 보글보글 만들어 주셨어. 할머니도 따뜻하게 드시고 건강하세요!' },
-    { label: '하얀 입김 예시', key: 'cold', weather: '눈', mood: '신남', style: '수채화',
+    { label: '💨 하얀 입김', key: 'cold', weather: '눈', mood: '신남', style: '수채화',
       title: '하얀 입김이 폴폴 난 날',
       body: '아침에 밖에 나가니까 하얀 입김이 폴폴 났어요.\n눈이 소복소복 쌓인 골목길을 걸었어요.\n빨간 목도리를 두르니까 하나도 안 추웠어요.\n내일도 눈이 오면 좋겠어요!',
       text: '아침에 밖에 나가니까 하얀 입김이 폴폴 났어. 눈이 소복소복 쌓인 골목길을 걸었어. 빨간 목도리를 두르니까 하나도 안 추웠어. 내일도 눈이 오면 좋겠어!' },
-    { label: '강아지 초코 예시', key: 'park', weather: '맑음', mood: '신남', style: '크레파스',
+    { label: '🐶 강아지 초코', key: 'park', weather: '맑음', mood: '신남', style: '크레파스',
       title: '초코를 만난 날',
       body: '오늘 놀이터에서 몽실몽실한 갈색 강아지를 만났어.\n이름은 초코였는데 나한테 꼬리를 흔들어 줘서 정말 신났어.\n다음에 또 만나서 같이 뛰고 싶어!',
       text: '오늘 놀이터에서 몽실몽실한 갈색 강아지를 만났어. 이름은 초코였는데 나한테 꼬리를 흔들어 줘서 정말 신났어. 다음에 또 만나서 같이 뛰고 싶어!' },
-    { label: '할머니 저녁 예시', key: 'ramen', weather: '비', mood: '행복', style: '수채화',
+    { label: '👵 할머니 저녁', key: 'ramen', weather: '비', mood: '행복', style: '수채화',
       title: '할머니랑 따뜻한 저녁',
       body: '창밖에 비가 똑똑 떨어지는 저녁이었어.\n할머니가 따뜻한 밥이랑 빨간 딸기를 차려 주셨어.\n같이 웃으면서 먹으니까 세상에서 제일 맛있었어.',
       text: '창밖에 비가 왔는데 할머니가 따뜻한 찌개랑 달콤한 딸기를 차려 주셨어. 할머니랑 마주 앉아 먹으니까 마음이 포근하고 행복했어.' }
@@ -2101,7 +2105,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
         updateBodyMeta();
         renderArtPreview();
         renderPreview();
-        showToast('‘' + sp.label + '’ 샘플 삽화와 글이 채워졌어요. 바로 카톡 그림 편지로 보내 보세요!', 3000);
+        showToast(sp.label + ' 샘플 삽화와 글이 채워졌어요. 바로 카톡 그림 편지로 보내 보세요!', 3000);
         setTimeout(function () {
           var card = $('previewCard');
           if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -2164,11 +2168,12 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   }
 
   function aiHintText() {
+    /* v1.2.1: 첫 화면에서는 기술·키 안내를 숨기고 부드러운 문구만 보여준다 */
     var promptFilled = $('aiCustomPrompt') && $('aiCustomPrompt').value.trim();
-    if (!state.settings.apiKey) return 'OpenAI 키가 있으면 일기 내용으로 진짜 AI 그림을 그려요 (설정 탭에서 입력)';
+    if (!state.settings.apiKey) return '말한 장면을 진짜 동화 그림으로 그려 드려요';
     return promptFilled
-      ? 'OpenAI 키가 연결돼 있어요. 위에 적은 장면을 최우선으로 꼭 반영해서 그려요'
-      : 'OpenAI 키가 연결돼 있어요. 누르면 일기 내용으로 진짜 AI 그림을 그려요 (위 칸에 장면을 적어도 돼요)';
+      ? '위에 적은 장면을 꼭 담아 그려 드려요'
+      : '누르면 일기 내용으로 진짜 동화 그림을 그려요';
   }
 
   function drawToJpegDataUrl(img, maxDim, quality) {
@@ -2385,15 +2390,15 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       },
       body: JSON.stringify(payload)
     }).catch(function () {
-      throw new Error('NETWORK: OpenAI에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.');
+      throw new Error('인터넷에 연결하지 못했어요. 연결을 확인해 주세요.');
     }).then(function (res) {
       if (res.ok) return res.json();
       return res.json().catch(function () { return {}; }).then(function (j) {
         var msg = j && j.error && j.error.message ? String(j.error.message).slice(0, 240) : '';
-        if (res.status === 401) throw new Error('API 키가 올바르지 않아요(401). 설정에서 키를 다시 확인해 주세요.');
-        if (res.status === 429) throw new Error('요청이 너무 많거나 크레딧·한도가 부족해요(429). 잠시 뒤 다시 시도하거나 OpenAI 결제 정보를 확인해 주세요.');
+        if (res.status === 401) throw new Error('그림 설정을 다시 확인해 주세요(401). ‘설정·책 출력’ 탭에서 확인할 수 있어요.');
+        if (res.status === 429) throw new Error('지금은 그림 요청이 너무 많거나 한도가 부족해요(429). 잠시 뒤에 다시 해 주세요.');
         if (res.status === 400) throw new Error('그림 요청이 거절됐어요(400). ' + (msg || '일기 내용을 조금 더 다정한 말로 바꿔 다시 시도해 보세요.'));
-        throw new Error('AI 그림을 만들지 못했어요(' + res.status + '). ' + msg);
+        throw new Error('AI 그림을 만들지 못했어요(' + res.status + '). 잠시 뒤에 다시 해 보시고, 계속 안 되면 ‘설정·책 출력’ 탭의 안내를 확인해 주세요.');
       });
     }).then(function (json) {
       var item = json && json.data && json.data[0];
@@ -2431,7 +2436,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   function onAiDraw() {
     if (state.aiBusy) return;
     if (!state.settings.apiKey) {
-      showToast('먼저 설정 탭에서 OpenAI API 키를 넣어 주세요');
+      showToast('진짜 AI 그림은 ‘설정·책 출력’ 탭에서 준비를 마치면 그릴 수 있어요');
       switchView('settings');
       setTimeout(function () { $('apiKeyInput').focus(); }, 250);
       return;
