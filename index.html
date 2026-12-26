@@ -992,9 +992,12 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       </div>
       <label class="field-label" for="aiModel">그림 모델</label>
       <select id="aiModel" class="full-select">
-        <option value="gpt-image-1">gpt-image-1 (기본 · 고품질)</option>
-        <option value="dall-e-3">dall-e-3 (빠름 · 1024×1024)</option>
+        <option value="gpt-image-2.6-flare">gpt-image-2.6-flare (빠름·추천)</option>
+        <option value="gpt-image-2.6-sunburst">gpt-image-2.6-sunburst (고디테일)</option>
+        <option value="gpt-image-2.5-flare">gpt-image-2.5-flare</option>
+        <option value="gpt-image-2.5-sunburst">gpt-image-2.5-sunburst</option>
       </select>
+      <p class="fine">모델을 바꾸면 바로 저장되고, 저장해 둔 OpenAI 키는 그대로 유지돼요.</p>
       <div class="action-row">
         <button type="button" class="btn primary small" id="saveKeyBtn">키 저장</button>
         <button type="button" class="btn ghost small" id="clearKeyBtn">키 지우기</button>
@@ -1115,6 +1118,9 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   var STYLES = ['크레파스', '수채화', '동화풍'];
   var STORAGE_KEY = 'vpd_web_diaries_v1';
   var SETTINGS_KEY = 'vpd_web_settings_v1';
+  var DEFAULT_AI_MODEL = 'gpt-image-2.6-flare';
+  var AI_MODELS = ['gpt-image-2.6-flare', 'gpt-image-2.6-sunburst', 'gpt-image-2.5-flare', 'gpt-image-2.5-sunburst'];
+  function normalizeAiModel(m) { return AI_MODELS.indexOf(m) >= 0 ? m : DEFAULT_AI_MODEL; }
   var SEED_HIDDEN_KEY = 'vpd_web_seed_hidden_v1';
   var APP_NAME = '말로 만드는 그림일기';
   var MAX_IMPORT_BYTES = 30 * 1024 * 1024;
@@ -1172,7 +1178,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   var state = {
     diaries: [],
     seedHidden: [],
-    settings: { apiKey: '', aiModel: 'gpt-image-1', theme: 'auto' },
+    settings: { apiKey: '', aiModel: DEFAULT_AI_MODEL, theme: 'auto' },
     weather: '맑음',
     mood: '신남',
     style: '크레파스',
@@ -1396,7 +1402,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       var o = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}');
       if (!o || typeof o !== 'object') return;
       if (typeof o.apiKey === 'string') state.settings.apiKey = o.apiKey.trim();
-      if (o.aiModel === 'gpt-image-1' || o.aiModel === 'dall-e-3') state.settings.aiModel = o.aiModel;
+      if (typeof o.aiModel === 'string') state.settings.aiModel = normalizeAiModel(o.aiModel);
       if (o.theme === 'auto' || o.theme === 'light' || o.theme === 'dark') state.settings.theme = o.theme;
     } catch (e) {}
   }
@@ -2174,9 +2180,8 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   function requestAiImage(d) {
     var key = (state.settings.apiKey || '').trim();
     if (!key) return Promise.reject(new Error('NO_KEY'));
-    var model = state.settings.aiModel || 'gpt-image-1';
+    var model = normalizeAiModel(state.settings.aiModel);
     var payload = { model: model, prompt: buildAiPrompt(d), n: 1, size: '1024x1024' };
-    if (model === 'dall-e-3') payload.response_format = 'b64_json';
     return fetch('https://api.openai.com/v1/images/generations', {
       method: 'POST',
       headers: {
@@ -3009,7 +3014,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   function renderSettings() {
     $('printCountInSettings').textContent = state.diaries.length + '장';
     $('apiKeyInput').value = state.settings.apiKey || '';
-    $('aiModel').value = state.settings.aiModel || 'gpt-image-1';
+    $('aiModel').value = normalizeAiModel(state.settings.aiModel);
     var ks = $('keyStatus');
     if (state.settings.apiKey) {
       var k = state.settings.apiKey;
@@ -3044,7 +3049,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     }
     if (/\s/.test(key)) { showToast('API 키에 공백이 있어요. 다시 확인해 주세요'); return; }
     state.settings.apiKey = key;
-    state.settings.aiModel = $('aiModel').value || 'gpt-image-1';
+    state.settings.aiModel = normalizeAiModel($('aiModel').value);
     persistSettings();
     renderSettings();
     renderArtPreview();
@@ -3576,7 +3581,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     $('saveKeyBtn').addEventListener('click', saveApiKey);
     $('clearKeyBtn').addEventListener('click', clearApiKey);
     $('aiModel').addEventListener('change', function () {
-      state.settings.aiModel = this.value;
+      state.settings.aiModel = normalizeAiModel(this.value);
       persistSettings();
     });
     $('themeSeg').addEventListener('click', function (e) {
