@@ -838,6 +838,40 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   .pp-num { text-align: center; font-size: 10pt; color: #8B7A66; padding-top: 5mm; }
 }
 
+/* ============ 14-2. AI 음성 모드 · 읽어 주기 ============ */
+.voice-lead { margin-top: -6px; }
+.voice-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0 2px; }
+.voice-choice {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  min-height: 84px; padding: 10px 6px;
+  border-radius: 18px;
+  background: var(--paper-2);
+  border: 1.5px solid var(--line-strong);
+  color: var(--ink-soft);
+  text-align: center;
+  transition: background .15s, border-color .15s, color .15s, transform .12s;
+}
+.voice-choice:active { transform: scale(.97); }
+.voice-choice .voice-emoji { font-size: 25px; line-height: 1.25; }
+.voice-choice .voice-name { font-size: 14.5px; font-weight: 800; line-height: 1.35; }
+.voice-choice .voice-desc { font-size: 11.5px; font-weight: 600; color: var(--muted); line-height: 1.35; }
+.voice-choice.active {
+  background: var(--chip-sel-bg);
+  border-color: var(--chip-sel-border);
+  color: var(--chip-sel-ink);
+  box-shadow: 0 0 0 1.5px var(--chip-sel-border);
+}
+.voice-choice.active .voice-desc { color: var(--chip-sel-ink); opacity: .82; }
+#voicePreviewBtn { width: 100%; margin-top: 12px; }
+.voice-status { color: var(--accent-deep); font-weight: 700; }
+.voice-status:empty { display: none; }
+.btn.read-btn { background: var(--paper-2); border-color: var(--chip-sel-border); color: var(--ink); font-weight: 800; box-shadow: 0 3px 10px rgba(229, 103, 60, .14); }
+.btn.read-btn.reading, #voicePreviewBtn.reading { background: var(--chip-sel-bg); color: var(--chip-sel-ink); box-shadow: inset 0 0 0 1.5px var(--chip-sel-border); }
+@media (max-width: 380px) {
+  .voice-choice { min-height: 78px; }
+  .voice-choice .voice-name { font-size: 13.5px; }
+}
+
 /* ============ 15. 작은 화면 보정 ============ */
 @media (max-width: 380px) {
   .brand-text h1 { font-size: 19px; }
@@ -967,6 +1001,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       <div id="previewMount"></div>
       <div class="action-stack">
         <button type="button" class="btn kakao big" id="shareDraftBtn">💬 카톡용 그림 편지 보내기 (PNG)</button>
+        <button type="button" class="btn ghost big read-btn" id="readDraftBtn" aria-pressed="false">🔊 읽어 주기</button>
         <button type="button" class="btn primary big" id="saveBtn">📖 내 일기장에 저장하기</button>
         <div class="action-row">
           <button type="button" class="btn ghost" id="shareDraftTextBtn">💌 글만 복사·보내기</button>
@@ -1040,6 +1075,36 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       </div>
     </div>
 
+    <div class="card" id="voiceCard">
+      <h2 class="card-title">🔊 AI 음성 모드</h2>
+      <p class="voice-lead">읽어 줄 때 쓸 목소리를 한 번만 골라 두세요. (보내는 쪽 설정이에요!)</p>
+      <div class="voice-grid" id="voiceProfileRow" role="group" aria-label="읽어 줄 목소리 고르기">
+        <button type="button" class="voice-choice" data-voice-profile="girl" aria-pressed="false">
+          <span class="voice-emoji" aria-hidden="true">👧</span>
+          <span class="voice-name">여자아이</span>
+          <span class="voice-desc">높고 밝게</span>
+        </button>
+        <button type="button" class="voice-choice" data-voice-profile="boy" aria-pressed="false">
+          <span class="voice-emoji" aria-hidden="true">👦</span>
+          <span class="voice-name">남자아이</span>
+          <span class="voice-desc">맑고 경쾌하게</span>
+        </button>
+        <button type="button" class="voice-choice" data-voice-profile="mom" aria-pressed="false">
+          <span class="voice-emoji" aria-hidden="true">👩</span>
+          <span class="voice-name">따뜻한 엄마</span>
+          <span class="voice-desc">부드럽고 다정하게</span>
+        </button>
+        <button type="button" class="voice-choice" data-voice-profile="dad" aria-pressed="false">
+          <span class="voice-emoji" aria-hidden="true">👨</span>
+          <span class="voice-name">다정한 아빠</span>
+          <span class="voice-desc">차분하고 낮게</span>
+        </button>
+      </div>
+      <button type="button" class="btn primary big" id="voicePreviewBtn" aria-pressed="false">🔊 목소리 미리 듣기</button>
+      <p class="fine">※ 지금은 기기 기본 음성으로 읽어 드리며, 실제 AI 음성 변환은 추후 연결 예정이에요.</p>
+      <p class="fine voice-status" id="voiceStatus" role="status" aria-live="polite"></p>
+    </div>
+
     <!-- v1.2.2: AI 그림 설정 카드는 기본 화면에서 숨기고, 주소에 ?setup=1 을 붙였을 때만 보여요 -->
     <div class="card" id="aiSetupCard" hidden>
       <h2 class="card-title">🤖 AI 그림 설정 (선택)</h2>
@@ -1104,6 +1169,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     <div class="modal-actions">
       <div class="action-stack">
         <button type="button" class="btn kakao big" id="detailShareBtn">💬 카톡용 그림 편지 보내기 (PNG)</button>
+        <button type="button" class="btn ghost big read-btn" id="detailReadBtn" aria-pressed="false">🔊 읽어 주기</button>
         <button type="button" class="btn ghost" id="detailShareTextBtn">💌 글만 복사·보내기</button>
         <div class="action-row">
           <button type="button" class="btn ghost" id="detailPrintBtn">🖨️ 이 편지 인쇄 / PDF</button>
@@ -1237,7 +1303,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   var state = {
     diaries: [],
     seedHidden: [],
-    settings: { apiKey: '', aiModel: DEFAULT_AI_MODEL, theme: 'auto' },
+    settings: { apiKey: '', aiModel: DEFAULT_AI_MODEL, theme: 'auto', voiceProfile: 'girl' },
     weather: '맑음',
     mood: '신남',
     style: '크레파스',
@@ -1266,7 +1332,11 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     // misc
     svgSeq: 0,
     storageOK: true,
-    aiBusy: false
+    aiBusy: false,
+    // 읽어 주기
+    reading: null,
+    readToken: 0,
+    readTimer: null
   };
 
   /* ================================================================
@@ -1463,6 +1533,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       if (typeof o.apiKey === 'string') state.settings.apiKey = o.apiKey.trim();
       if (typeof o.aiModel === 'string') state.settings.aiModel = normalizeAiModel(o.aiModel);
       if (o.theme === 'auto' || o.theme === 'light' || o.theme === 'dark') state.settings.theme = o.theme;
+      if (typeof o.voiceProfile === 'string') state.settings.voiceProfile = normalizeVoiceProfile(o.voiceProfile);
     } catch (e) {}
   }
 
@@ -2518,6 +2589,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   }
 
   function resetDraft() {
+    if (state.reading && state.reading.context === 'draft') stopReading();
     $('rawText').value = '';
     $('titleInput').value = '';
     $('bodyInput').value = '';
@@ -2634,6 +2706,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     var d = null;
     for (var i = 0; i < state.diaries.length; i++) if (state.diaries[i].id === id) d = state.diaries[i];
     if (!d) return;
+    if (state.reading) stopReading();
     state.openDiaryId = id;
     state.modalReturnFocus = document.activeElement;
     $('detailMount').innerHTML = renderDiaryPageHtml(d);
@@ -2645,6 +2718,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   }
 
   function closeDetail() {
+    if (state.reading) stopReading();
     $('detailModal').hidden = true;
     state.openDiaryId = null;
     updateScrollLock();
@@ -3232,6 +3306,15 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     var kb = Math.round(bytes / 1024);
     $('storageInfo').textContent = '이 브라우저에 일기 ' + state.diaries.length + '장 · 약 ' + kb + ' KB 사용 중' +
       (state.storageOK ? '' : ' · ⚠️ 이 브라우저는 저장(localStorage)이 제한돼 있어요');
+    var vp = normalizeVoiceProfile(state.settings.voiceProfile);
+    var voiceBtns = document.querySelectorAll('#voiceProfileRow button[data-voice-profile]');
+    for (var vi = 0; vi < voiceBtns.length; vi++) {
+      var von = voiceBtns[vi].dataset.voiceProfile === vp;
+      voiceBtns[vi].classList.toggle('active', von);
+      voiceBtns[vi].setAttribute('aria-pressed', von ? 'true' : 'false');
+    }
+    var vst = $('voiceStatus');
+    if (vst && !canReadAloud()) vst.textContent = '이 브라우저에서는 소리로 읽어 주기를 쓸 수 없어요. 글로 보내거나 직접 읽어 주세요.';
   }
 
   function saveApiKey() {
@@ -3861,9 +3944,167 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   }
 
   /* ================================================================
+   * 12-2. 읽어 주기 (기기 기본 음성 · AI 음성 모드)
+   * ================================================================ */
+  var VOICE_PROFILES = [
+    { id: 'girl', label: '여자아이', emoji: '👧', pitch: 1.32, rate: 1.04, hint: 'female', desc: '높고 밝게' },
+    { id: 'boy', label: '남자아이', emoji: '👦', pitch: 1.15, rate: 1.02, hint: 'male', desc: '맑고 경쾌하게' },
+    { id: 'mom', label: '따뜻한 엄마', emoji: '👩', pitch: 1.05, rate: 0.94, hint: 'female', desc: '부드럽고 다정하게' },
+    { id: 'dad', label: '다정한 아빠', emoji: '👨', pitch: 0.78, rate: 0.93, hint: 'male', desc: '차분하고 낮게' }
+  ];
+  var VOICE_PREVIEW_TEXT = '할머니, 오늘 엄마랑 떡볶이 만들었어요! 사랑해요!';
+  var VOICE_FEMALE_HINTS = ['female', 'woman', 'heami', 'sunhi', 'sun-hi', 'yuna', 'sora', 'kyuri', 'jimin', 'google'];
+  var VOICE_MALE_HINTS = ['male', 'man', 'injoon', 'yejun', 'hyunsu', 'gookmin', 'minsu', 'seojin'];
+  var speechSynth = (typeof window !== 'undefined' && window.speechSynthesis) ? window.speechSynthesis : null;
+
+  function normalizeVoiceProfile(id) {
+    for (var i = 0; i < VOICE_PROFILES.length; i++) if (VOICE_PROFILES[i].id === id) return id;
+    return VOICE_PROFILES[0].id;
+  }
+
+  function currentVoiceProfile() {
+    var id = normalizeVoiceProfile(state.settings.voiceProfile);
+    for (var i = 0; i < VOICE_PROFILES.length; i++) if (VOICE_PROFILES[i].id === id) return VOICE_PROFILES[i];
+    return VOICE_PROFILES[0];
+  }
+
+  function canReadAloud() {
+    return !!(speechSynth && typeof window.SpeechSynthesisUtterance === 'function');
+  }
+
+  // 설치된 한국어 음성 중 목소리 성별 이름 단서가 맞는 것을 먼저 고른다
+  function pickKoreanVoice(profile) {
+    var voices = [];
+    try { voices = speechSynth.getVoices() || []; } catch (e) { voices = []; }
+    var ko = [];
+    for (var i = 0; i < voices.length; i++) {
+      var v = voices[i];
+      var lang = String(v.lang || '').toLowerCase().replace('_', '-');
+      if (lang === 'ko' || lang.indexOf('ko-') === 0) ko.push(v);
+    }
+    if (!ko.length) return null;
+    var hints = profile.hint === 'female' ? VOICE_FEMALE_HINTS : VOICE_MALE_HINTS;
+    for (var k = 0; k < hints.length; k++) {
+      for (var j = 0; j < ko.length; j++) {
+        var nm = String(ko[j].name || '').toLowerCase();
+        if (nm.indexOf(hints[k]) >= 0) return ko[j];
+      }
+    }
+    return ko[0];
+  }
+
+  function buildReadAloudText(d) {
+    var title = String((d && d.title) || '').trim();
+    var body = String((d && d.body) || '').trim();
+    var lines = body.split(/\n+/).map(function (l) { return l.trim(); }).filter(function (l) { return !!l; });
+    var spokenBody = lines.join(' ');
+    if (title && title !== '제목 없는 그림일기') {
+      if (!/[.!?~…]$/.test(title)) title += '.';
+      return spokenBody ? (title + ' ' + spokenBody) : title;
+    }
+    return spokenBody;
+  }
+
+  function updateReadButtons() {
+    var reading = state.reading;
+    var draftBtn = $('readDraftBtn');
+    if (draftBtn) {
+      var on = !!reading && reading.context === 'draft';
+      draftBtn.textContent = on ? '⏹ 읽기 멈추기' : '🔊 읽어 주기';
+      draftBtn.classList.toggle('reading', on);
+      draftBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    var detailBtn = $('detailReadBtn');
+    if (detailBtn) {
+      var on2 = !!reading && reading.context === 'detail';
+      detailBtn.textContent = on2 ? '⏹ 읽기 멈추기' : '🔊 읽어 주기';
+      detailBtn.classList.toggle('reading', on2);
+      detailBtn.setAttribute('aria-pressed', on2 ? 'true' : 'false');
+    }
+    var previewBtn = $('voicePreviewBtn');
+    if (previewBtn) {
+      var on3 = !!reading && reading.context === 'preview';
+      previewBtn.textContent = on3 ? '⏹ 미리 듣기 멈추기' : '🔊 목소리 미리 듣기';
+      previewBtn.classList.toggle('reading', on3);
+      previewBtn.setAttribute('aria-pressed', on3 ? 'true' : 'false');
+    }
+  }
+
+  function finishReading() {
+    state.reading = null;
+    if (state.readTimer) { clearTimeout(state.readTimer); state.readTimer = null; }
+    updateReadButtons();
+  }
+
+  function stopReading() {
+    var had = !!state.reading;
+    state.reading = null;
+    state.readToken = (state.readToken || 0) + 1;
+    if (state.readTimer) { clearTimeout(state.readTimer); state.readTimer = null; }
+    if (speechSynth) { try { speechSynth.cancel(); } catch (e) {} }
+    updateReadButtons();
+    return had;
+  }
+
+  function speakText(text, context) {
+    text = String(text || '').trim();
+    if (!text) { showToast('읽어 줄 내용이 아직 없어요'); return; }
+    if (!canReadAloud()) {
+      var msg = '이 브라우저에서는 소리로 읽어 주기를 쓸 수 없어요. 글로 보내거나 직접 읽어 주세요.';
+      showToast(msg, 3400);
+      var vst = $('voiceStatus');
+      if (vst) vst.textContent = msg;
+      return;
+    }
+    stopReading();
+    var profile = currentVoiceProfile();
+    var token = (state.readToken || 0) + 1;
+    state.readToken = token;
+    try {
+      var u = new window.SpeechSynthesisUtterance(text);
+      u.lang = 'ko-KR';
+      var voice = pickKoreanVoice(profile);
+      if (voice) u.voice = voice;
+      u.pitch = profile.pitch;
+      u.rate = profile.rate;
+      u.volume = 1;
+      u.onend = function () { if (state.readToken === token) finishReading(); };
+      u.onerror = function () { if (state.readToken === token) finishReading(); };
+      state.reading = { context: context, token: token };
+      updateReadButtons();
+      try { speechSynth.cancel(); } catch (e) {}
+      // 취소 직후 바로 말을 걸면 무시하는 기기가 있어 한 박자 쉬어요
+      setTimeout(function () {
+        if (state.readToken !== token) return;
+        try { speechSynth.speak(u); } catch (e) { finishReading(); return; }
+        // 끝 신호가 오지 않는 기기를 위한 안전장치 (충분히 넉넉한 시간)
+        if (state.readTimer) clearTimeout(state.readTimer);
+        state.readTimer = setTimeout(function () {
+          if (state.readToken === token) finishReading();
+        }, Math.max(6000, Math.round(text.length * 520 / profile.rate) + 5000));
+      }, 60);
+    } catch (e) {
+      finishReading();
+      showToast('소리로 읽어 주기를 시작하지 못했어요. 잠시 뒤 다시 눌러 주세요', 3000);
+    }
+  }
+
+  function toggleDiaryReading(d, context) {
+    if (!d) return;
+    if (state.reading && state.reading.context === context) { stopReading(); return; }
+    speakText(buildReadAloudText(d), context);
+  }
+
+  function findDiaryById(id) {
+    for (var i = 0; i < state.diaries.length; i++) if (state.diaries[i].id === id) return state.diaries[i];
+    return null;
+  }
+
+  /* ================================================================
    * 13. 화면 전환 · 이벤트 연결
    * ================================================================ */
   function switchView(name) {
+    if (state.reading) stopReading();
     if (promptSpeech.wantListen) stopPromptListening('user');
     var map = { write: 'view-write', book: 'view-book', settings: 'view-settings' };
     Object.keys(map).forEach(function (k) {
@@ -3952,8 +4193,12 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       }
     });
 
-    // 저장 · 보내기 · 인쇄 (미리보기)
+    // 저장 · 보내기 · 인쇄 · 읽어 주기 (미리보기)
     $('saveBtn').addEventListener('click', saveDraft);
+    $('readDraftBtn').addEventListener('click', function () {
+      if (!state.polished || !$('bodyInput').value.trim()) { showToast('먼저 그림일기로 다듬어 주세요'); return; }
+      toggleDiaryReading(draftDiary(), 'draft');
+    });
     $('shareDraftBtn').addEventListener('click', function () {
       if (!state.polished || !$('bodyInput').value.trim()) { showToast('먼저 그림일기로 다듬어 주세요'); return; }
       shareKakaoPng(draftDiary(), this);
@@ -3992,6 +4237,10 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     });
     $('detailPrintBtn').addEventListener('click', function () { if (state.openDiaryId) doPrint('single', state.openDiaryId); });
     $('detailDeleteBtn').addEventListener('click', deleteOpenDiary);
+    $('detailReadBtn').addEventListener('click', function () {
+      var d = findDiaryById(state.openDiaryId);
+      if (d) toggleDiaryReading(d, 'detail');
+    });
 
     // 보내기 폴백 모달
     $('shareCloseBtn').addEventListener('click', closeShareFallback);
@@ -4064,6 +4313,25 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     $('demoBtn').addEventListener('click', addDemoDiaries);
     $('clearAllBtn').addEventListener('click', clearAllDiaries);
 
+    // AI 음성 모드 (목소리 고르기 · 미리 듣기)
+    $('voiceProfileRow').addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('button[data-voice-profile]') : null;
+      if (!b) return;
+      var next = normalizeVoiceProfile(b.dataset.voiceProfile);
+      if (state.reading && state.reading.context === 'preview') stopReading();
+      state.settings.voiceProfile = next;
+      persistSettings();
+      renderSettings();
+      var p = currentVoiceProfile();
+      showToast(p.emoji + ' ' + p.label + ' 목소리로 골랐어요');
+    });
+    $('voicePreviewBtn').addEventListener('click', function () {
+      if (state.reading && state.reading.context === 'preview') { stopReading(); return; }
+      var vst = $('voiceStatus');
+      if (vst) vst.textContent = '';
+      speakText(VOICE_PREVIEW_TEXT, 'preview');
+    });
+
     // 키보드 Esc
     document.addEventListener('keydown', function (e) {
       if (e.key !== 'Escape' && e.keyCode !== 27) return;
@@ -4083,10 +4351,11 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       area.innerHTML = '';
     });
 
-    // 화면을 내리면 녹음 중지
+    // 화면을 내리면 녹음·읽어 주기 중지
     document.addEventListener('visibilitychange', function () {
       if (document.hidden && state.wantListen) stopListening('user');
       if (document.hidden && promptSpeech.wantListen) stopPromptListening('user');
+      if (document.hidden && state.reading) stopReading();
     });
   }
 
@@ -4152,6 +4421,13 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     composeLetterBlob: composeLetterBlob,
     artSrcForImage: artSrcForImage,
     mergeSeeds: mergeSeeds,
+    VOICE_PROFILES: VOICE_PROFILES,
+    normalizeVoiceProfile: normalizeVoiceProfile,
+    buildReadAloudText: buildReadAloudText,
+    speakText: speakText,
+    stopReading: stopReading,
+    toggleDiaryReading: toggleDiaryReading,
+    canReadAloud: canReadAloud,
     SEED_DIARIES: SEED_DIARIES,
     SEED_IMAGES: SEED_IMAGES
   };
