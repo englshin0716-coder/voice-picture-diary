@@ -496,6 +496,40 @@ p { line-height: 1.6; color: var(--ink-soft); font-size: 14.5px; }
 .btn.ai-btn.has-key { border-color: var(--accent); color: var(--accent-deep); font-weight: 800; }
 .btn.busy { opacity: .65; pointer-events: none; }
 
+/* v1.2: AI 그림 지시(프롬프트) 입력칸 — 접지 않고 바로 보이게 */
+.ai-prompt-box {
+  margin-top: 12px;
+  padding: 12px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: 18px;
+  background: var(--paper-2);
+}
+.ai-prompt-box .field-label { margin: 0 0 7px; color: var(--ink-soft); font-size: 13.5px; }
+.ai-prompt-input {
+  width: 100%;
+  min-height: 72px;
+  resize: vertical;
+  display: block;
+  border: 1.5px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 10px 12px;
+  font-size: 16px;
+  line-height: 1.55;
+  outline: none;
+  transition: border-color .15s, box-shadow .15s;
+}
+.ai-prompt-input:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(229, 103, 60, .16);
+}
+.ai-prompt-input::placeholder { color: var(--muted); opacity: .78; }
+.ai-prompt-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ai-prompt-actions .btn { flex: 0 1 auto; min-height: 40px; padding: 0 12px; font-size: 13.5px; border-radius: 12px; }
+.ai-prompt-note { margin: 8px 2px 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
+.ai-prompt-note strong { color: var(--accent-deep); font-weight: 800; }
+
 /* ============ 10. 미리보기 · 일기 페이지 ============ */
 .diary-page { display: block; }
 .diary-meta {
@@ -884,6 +918,15 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
         <button type="button" class="btn ghost" id="resketchBtn">🖌️ 다른 그림 보기</button>
         <button type="button" class="btn ghost" id="removeArtBtn" hidden>🗑️ 그림 빼기</button>
       </div>
+      <div class="ai-prompt-box" id="aiPromptBox">
+        <label class="field-label" for="aiCustomPrompt">🎨 그림에 꼭 넣고 싶은 장면 (선택)</label>
+        <textarea id="aiCustomPrompt" class="ai-prompt-input" rows="2" maxlength="600" placeholder="예: 창밖엔 눈이 펑펑 오고, 따뜻한 부엌에서 엄마가 빨간 떡볶이를 만들고 아이는 웃으며 기다리는 모습"></textarea>
+        <div class="ai-prompt-actions">
+          <button type="button" class="btn ghost" id="aiPromptFromDiaryBtn">일기 내용 불러오기</button>
+          <button type="button" class="btn ghost" id="aiPromptClearBtn">지우기</button>
+        </div>
+        <p class="ai-prompt-note" id="aiPromptNote">여기에 적은 장면은 AI 그림에 <strong>최우선으로 꼭</strong> 반영돼요. 비워 두면 일기 제목·내용·날씨·기분으로 자동으로 그려요. (한글로 편하게 적어도 돼요!)</p>
+      </div>
       <div class="art-actions ai-row">
         <button type="button" class="btn ghost ai-btn" id="aiDrawBtn">🤖 AI 그림 그리기</button>
         <span class="ai-hint" id="aiHint">OpenAI 키가 있으면 일기 내용으로 진짜 AI 그림을 그려요</span>
@@ -1029,7 +1072,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
         <li>광고·추적·외부 채팅 없음. 사진은 이 기기에서만 줄여서 저장돼요.</li>
         <li>‘카톡용 그림 편지 보내기 (PNG)’는 그림 편지 한 장을 만들어 휴대폰 공유 창(카톡·문자 등)으로 보내요. 공유 창이 없으면 사진(PNG)으로 저장돼요.</li>
       </ul>
-      <p class="fine">말로 만드는 그림일기 웹 앱 v1.1 · 샘플 삽화 4장 내장 · 오프라인에서도 열려요 (음성 → 글 변환과 AI 그림은 인터넷 필요)</p>
+      <p class="fine">말로 만드는 그림일기 웹 앱 v1.2 · 샘플 삽화 4장 내장 · AI 그림 장면 지시 입력칸 · 오프라인에서도 열려요 (음성 → 글 변환과 AI 그림은 인터넷 필요)</p>
     </div>
   </section>
 </main>
@@ -2096,10 +2139,16 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       badge.innerHTML = '<span class="art-badge">🖌️ 내장 스케치 · ' + esc(state.style) + ' · 무료</span>';
     }
     $('removeArtBtn').hidden = art.type === 'sketch' || art.type === 'sample';
-    $('aiHint').textContent = state.settings.apiKey
-      ? 'OpenAI 키가 연결돼 있어요. 누르면 일기 내용으로 진짜 AI 그림을 그려요'
-      : 'OpenAI 키가 있으면 일기 내용으로 진짜 AI 그림을 그려요 (설정 탭에서 입력)';
+    $('aiHint').textContent = aiHintText();
     $('aiDrawBtn').classList.toggle('has-key', !!state.settings.apiKey);
+  }
+
+  function aiHintText() {
+    var promptFilled = $('aiCustomPrompt') && $('aiCustomPrompt').value.trim();
+    if (!state.settings.apiKey) return 'OpenAI 키가 있으면 일기 내용으로 진짜 AI 그림을 그려요 (설정 탭에서 입력)';
+    return promptFilled
+      ? 'OpenAI 키가 연결돼 있어요. 위에 적은 장면을 최우선으로 꼭 반영해서 그려요'
+      : 'OpenAI 키가 연결돼 있어요. 누르면 일기 내용으로 진짜 AI 그림을 그려요 (위 칸에 장면을 적어도 돼요)';
   }
 
   function drawToJpegDataUrl(img, maxDim, quality) {
@@ -2161,27 +2210,148 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     reader.readAsDataURL(file);
   }
 
-  function buildAiPrompt(d) {
-    var styleKo = {
-      '크레파스': '부드러운 크레파스 손그림, 크레용 질감',
-      '수채화': '따뜻한 수채화, 번지는 물감 질감',
-      '동화풍': '고전 동화책 삽화, 또렷한 선과 파스텔 색'
-    }[d.style] || '파스텔 그림';
-    var scene = [d.title, d.body].filter(Boolean).join('. ').replace(/\s+/g, ' ').slice(0, 700);
-    return [
-      '어린이 그림일기용 삽화 한 장을 그려 주세요.',
-      '장면: ' + scene,
-      '날씨: ' + d.weather + ', 기분: ' + d.mood + '.',
-      '화풍: ' + styleKo + ', 따뜻한 파스텔 색감, 다정하고 편안한 동화책 페이지 분위기.',
-      '규칙: 글자·문자·워터마크·로고를 넣지 마세요. 실제 사진 얼굴을 넣지 말고 귀여운 그림 캐릭터로 표현하세요. 정사각형 구도.'
-    ].join(' ');
+  /* v1.2: 사용자가 직접 쓴 ‘그림에 꼭 넣고 싶은 장면’과 일기 내용을 함께 살려 구체적이고 따뜻한 그림 지시문을 만든다 */
+  var AI_STYLE_GUIDES = {
+    '크레파스': 'a warm childlike crayon hand drawing: soft waxy crayon strokes, visible uneven gestural lines and gentle scribble textures, rich warm colors layered on slightly off-white paper, charming hand-colored picture-book feel',
+    '수채화': 'a warm storybook watercolor painting: soft wet-on-wet color washes that gently bleed into each other, translucent pastel layers, delicate brush edges and visible cold-press watercolor paper grain, cozy and luminous',
+    '동화풍': 'a classic children\'s storybook illustration: clean gentle ink outlines, soft pastel gouache colors, rounded friendly character shapes, balanced picture-book page composition, warm nostalgic mood'
+  };
+  var AI_WEATHER_DETAIL = {
+    '맑음': 'bright warm sunshine, clear blue sky, soft golden sunlight and gentle shadows',
+    '흐림': 'soft grey clouds filling the sky, gentle diffused light, calm overcast atmosphere',
+    '비': 'raindrops falling from the sky, wet shiny ground, raindrops on the window glass, people carrying umbrellas if they are outdoors',
+    '눈': 'soft white snowflakes falling thickly from the sky, snow piled on rooftops, trees and the ground, clearly visible outside the window or around the people'
+  };
+  var AI_WEATHER_EN = { '맑음': 'sunny', '흐림': 'cloudy', '비': 'rainy', '눈': 'snowy' };
+  var AI_MOOD_EN = {
+    '신남': 'excited and joyful',
+    '행복': 'happy, warm and comforted',
+    '보통': 'calm and peaceful',
+    '속상': 'a little sad and in need of comfort'
+  };
+
+  function normalizeAiCustomPrompt(s) {
+    return String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, 600);
   }
 
-  function requestAiImage(d) {
+  function buildAiImagePrompt(d, customPrompt) {
+    d = d || {};
+    var styleGuide = AI_STYLE_GUIDES[d.style] || AI_STYLE_GUIDES['크레파스'];
+    var weatherEn = AI_WEATHER_EN[d.weather] || 'clear';
+    var weatherDetail = AI_WEATHER_DETAIL[d.weather] || 'gentle clear weather, soft natural light';
+    var moodEn = AI_MOOD_EN[d.mood] || 'warm and peaceful';
+    var title = String(d.title || '').replace(/\s+/g, ' ').trim();
+    var body = String(d.body || '').replace(/\s+/g, ' ').trim();
+    var diaryScene = [title, body].filter(Boolean).join('. ').slice(0, 700);
+    var custom = normalizeAiCustomPrompt(customPrompt != null ? customPrompt : d.customPrompt);
+
+    var lines = [];
+    lines.push('Create ONE heartwarming square 1:1 illustration for a Korean child\'s picture diary — a warm illustrated diary page that a child and their grandmother would love.');
+    lines.push('ART STYLE: ' + styleGuide + '. Warm pastel color palette, gentle warm lighting, tender and comforting storybook mood, child-friendly and family-friendly.');
+    if (custom) {
+      lines.push('REQUIRED SCENE DETAILS — HIGHEST PRIORITY (the user explicitly wrote this exact scene; EVERY person, action, place, food, object and weather detail below MUST be clearly and faithfully depicted, none may be omitted, changed, or replaced by a generic scene): ' + custom);
+      if (diaryScene) {
+        lines.push('Diary context (use it to enrich the mood and add matching small details, but NEVER let it contradict or replace the REQUIRED SCENE DETAILS): ' + diaryScene);
+      }
+    } else {
+      lines.push('MAIN SCENE — draw every concrete detail from this child\'s diary entry faithfully; do NOT draw a generic or vague scene: ' + (diaryScene || 'a cozy everyday moment at home'));
+    }
+    lines.push('WEATHER: ' + weatherEn + ' — ' + weatherDetail + '. Show the weather clearly in the picture. If the scene is indoors, show the weather outside through a window (for example, thick falling snow or raindrops on the windowpane) while keeping the inside warm and cozy.');
+    lines.push('MOOD: ' + moodEn + ' — match the characters\' relaxed, expressive faces and body language to this feeling.');
+    lines.push('KOREAN EVERYDAY SETTING: authentic Korean daily-life details that fit the scene, such as a cozy Korean home or apartment, a warm ondol floor, a low dining table or kitchen counter, a rice cooker, Korean side dishes (banchan), a pot of stew or tteokbokki, a small porch, a Korean neighborhood alley with low walls or a playground. Include only the details that belong to the scene; no signs or lettering.');
+    lines.push('COMPOSITION: one clear focal point, the main characters and the key action large in the foreground and midground, supporting details in the background, natural depth, expressive charming faces, friendly picture-book character proportions. Square 1:1 composition, the full scene fills the frame edge to edge (no white border, no frame, no collage, no split panels).');
+    lines.push('STRICT RULES: Strictly no text, no letters, no hangul, no watermarks inside the illustration. No logos, no captions, no speech bubbles, no signature. Do not copy real photographs or real people\'s faces — depict people as cute illustrated picture-book characters. Nothing scary, nothing unsafe for children.');
+    return lines.join('\n');
+  }
+
+  // 기존 이름 호환용
+  function buildAiPrompt(d, customPrompt) { return buildAiImagePrompt(d, customPrompt); }
+
+  /* ‘일기 내용 불러오기’: 현재 제목·본문·날씨·기분을 바탕으로 읽기 쉬운 한국어 장면 설명을 만든다 */
+  function buildDiarySceneText() {
+    var title = '';
+    var body = '';
+    var titleEl = $('titleInput');
+    var bodyEl = $('bodyInput');
+    if (state.polished && bodyEl && bodyEl.value.trim()) {
+      title = titleEl ? titleEl.value.trim() : '';
+      body = bodyEl.value.trim();
+    } else {
+      var raw = ($('rawText') && $('rawText').value || '').trim();
+      if (raw) {
+        var p = polishDiary(raw, state.weather, state.mood);
+        title = p ? String(p.title || '').trim() : '';
+        body = p ? String(p.body || '').replace(/\n+/g, ' ') : raw;
+      } else {
+        title = titleEl ? titleEl.value.trim() : '';
+        body = bodyEl ? bodyEl.value.trim() : '';
+      }
+    }
+    body = body.replace(/\s+/g, ' ').trim();
+    if (!title && !body) return '';
+
+    var weatherDesc = {
+      '맑음': '햇살이 환하게 비치는 맑은 날',
+      '흐림': '구름이 부드럽게 낀 흐린 날',
+      '비': '빗방울이 또각또각 떨어지는 비 오는 날',
+      '눈': '하얀 눈이 펑펑 내리는 눈 오는 날'
+    }[state.weather] || (state.weather + ' 날');
+    var moodDesc = {
+      '신남': '신나고 들뜬 마음',
+      '행복': '따뜻하고 행복한 마음',
+      '보통': '평온하고 차분한 마음',
+      '속상': '조금 속상하고 위로가 필요한 마음'
+    }[state.mood] || (state.mood + ' 기분');
+
+    var text = '';
+    if (title) text += '「' + title + '」 ';
+    if (body) text += body;
+    if (text && !/[.!?…]$/.test(text)) text += '.';
+    text += ' 배경은 ' + weatherDesc + ', 분위기는 ' + moodDesc + '이에요. 이 장면을 그림으로 그려 주세요.';
+    return text.replace(/\s+/g, ' ').trim().slice(0, 600);
+  }
+
+  function updateAiPromptNote() {
+    var note = $('aiPromptNote');
+    if (!note) return;
+    var filled = $('aiCustomPrompt') && $('aiCustomPrompt').value.trim();
+    note.innerHTML = filled
+      ? '적어 주신 장면은 AI 그림에 <strong>최우선으로 꼭</strong> 반영돼요. 마음에 안 들면 여기서 고쳐 쓰고 다시 그려 보세요.'
+      : '여기에 적은 장면은 AI 그림에 <strong>최우선으로 꼭</strong> 반영돼요. 비워 두면 일기 제목·내용·날씨·기분으로 자동으로 그려요. (한글로 편하게 적어도 돼요!)';
+  }
+
+  function onAiPromptFromDiary() {
+    var ta = $('aiCustomPrompt');
+    if (!ta) return;
+    var text = buildDiarySceneText();
+    if (!text) {
+      showToast('먼저 이야기를 말하거나 일기를 다듬어 주세요. 일기 내용을 그림 설명으로 만들어 드려요');
+      if (state.polished && $('bodyInput')) $('bodyInput').focus();
+      else if ($('rawText')) $('rawText').focus();
+      return;
+    }
+    ta.value = text;
+    try { ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); } catch (e) {}
+    updateAiPromptNote();
+    renderArtPreview();
+    showToast('일기 내용을 그림 설명으로 불러왔어요. 여기서 바로 고쳐 써 보세요!', 3000);
+  }
+
+  function onAiPromptClear() {
+    var ta = $('aiCustomPrompt');
+    if (!ta) return;
+    ta.value = '';
+    try { ta.focus(); } catch (e) {}
+    updateAiPromptNote();
+    renderArtPreview();
+    showToast('그림 지시를 비웠어요. 이제 일기 내용으로 자동으로 그려요');
+  }
+
+  function requestAiImage(d, customPrompt) {
     var key = (state.settings.apiKey || '').trim();
     if (!key) return Promise.reject(new Error('NO_KEY'));
     var model = normalizeAiModel(state.settings.aiModel);
-    var payload = { model: model, prompt: buildAiPrompt(d), n: 1, size: '1024x1024' };
+    var payload = { model: model, prompt: buildAiImagePrompt(d, customPrompt), n: 1, size: '1024x1024' };
     return fetch('https://api.openai.com/v1/images/generations', {
       method: 'POST',
       headers: {
@@ -2256,10 +2426,11 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
         body: p ? p.body.replace(/\n/g, ' ') : raw
       };
     }
+    var customPrompt = normalizeAiCustomPrompt($('aiCustomPrompt') ? $('aiCustomPrompt').value : '');
     setAiStatus('', '');
     setAiLoading(true);
-    setAiStatus('info', '🎨 AI가 그림을 그리는 중이에요… 보통 10~30초 걸려요.');
-    requestAiImage(d).then(function (result) {
+    setAiStatus('info', '🎨 AI가 그림을 그리는 중이에요… 보통 10~30초 걸려요.' + (customPrompt ? '<br><small>적어 주신 장면을 최우선으로 반영해서 그려요.</small>' : ''));
+    requestAiImage(d, customPrompt).then(function (result) {
       state.art = { type: 'ai', data: result.data, model: result.model };
       renderArtPreview();
       renderPreview();
@@ -3480,6 +3651,13 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       showToast('내장 스케치로 바꿨어요');
     });
     $('aiDrawBtn').addEventListener('click', onAiDraw);
+    $('aiPromptFromDiaryBtn').addEventListener('click', onAiPromptFromDiary);
+    $('aiPromptClearBtn').addEventListener('click', onAiPromptClear);
+    $('aiCustomPrompt').addEventListener('input', function () {
+      updateAiPromptNote();
+      var hint = $('aiHint');
+      if (hint) hint.textContent = aiHintText();
+    });
 
     // 저장 · 보내기 · 인쇄 (미리보기)
     $('saveBtn').addEventListener('click', saveDraft);
@@ -3644,6 +3822,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     if (fm) fm.value = state.filterMood;
     if (so) so.value = state.sortOrder;
 
+    updateAiPromptNote();
     renderArtPreview();
     updateBodyMeta();
     renderPreview();
@@ -3669,7 +3848,10 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     buildSketchSVG: buildSketchSVG,
     pickMotif: pickMotif,
     normalizeDiary: normalizeDiary,
-    buildAiPrompt: buildAiPrompt,
+    buildAiPrompt: buildAiImagePrompt,
+    buildAiImagePrompt: buildAiImagePrompt,
+    normalizeAiCustomPrompt: normalizeAiCustomPrompt,
+    buildDiarySceneText: buildDiarySceneText,
     shareTextFor: shareTextFor,
     wrapCanvasText: wrapCanvasText,
     composeLetterBlob: composeLetterBlob,
