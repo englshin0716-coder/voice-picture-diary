@@ -525,8 +525,26 @@ p { line-height: 1.6; color: var(--ink-soft); font-size: 14.5px; }
   box-shadow: 0 0 0 3px rgba(229, 103, 60, .16);
 }
 .ai-prompt-input::placeholder { color: var(--muted); opacity: .78; }
-.ai-prompt-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ai-prompt-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
 .ai-prompt-actions .btn { flex: 0 1 auto; min-height: 40px; padding: 0 12px; font-size: 13.5px; border-radius: 12px; }
+/* v1.2: 그림 장면 입력칸 ‘🎤 말로 입력’ 마이크 버튼 */
+.ai-prompt-actions .prompt-mic-btn { border-color: var(--accent); color: var(--accent-deep); font-weight: 800; }
+.ai-prompt-actions .prompt-mic-btn:active { background: #FBE7DC; }
+.ai-prompt-actions .prompt-mic-btn.listening {
+  background: linear-gradient(135deg, #FF8C8C, #E24646 58%, #C23636);
+  border-color: #C23636;
+  color: #fff;
+  box-shadow: 0 0 0 3px rgba(226, 70, 70, .22), 0 4px 14px rgba(226, 70, 70, .38);
+  animation: promptMicGlow 1.5s ease-in-out infinite;
+}
+@keyframes promptMicGlow {
+  0%, 100% { box-shadow: 0 0 0 2px rgba(226, 70, 70, .22), 0 4px 14px rgba(226, 70, 70, .34); }
+  50% { box-shadow: 0 0 0 8px rgba(226, 70, 70, .12), 0 4px 18px rgba(226, 70, 70, .5); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ai-prompt-actions .prompt-mic-btn.listening { animation: none; }
+}
+.ai-prompt-count { margin-left: auto; align-self: center; font-size: 12px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums; }
 .ai-prompt-note { margin: 8px 2px 0; font-size: 12px; color: var(--muted); line-height: 1.5; }
 .ai-prompt-note strong { color: var(--accent-deep); font-weight: 800; }
 
@@ -922,8 +940,10 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
         <label class="field-label" for="aiCustomPrompt">🎨 그림에 꼭 넣고 싶은 장면 (선택)</label>
         <textarea id="aiCustomPrompt" class="ai-prompt-input" rows="2" maxlength="600" placeholder="예: 창밖엔 눈이 펑펑 오고, 따뜻한 부엌에서 엄마가 빨간 떡볶이를 만들고 아이는 웃으며 기다리는 모습"></textarea>
         <div class="ai-prompt-actions">
+          <button type="button" class="btn ghost prompt-mic-btn" id="promptMicBtn" aria-pressed="false" aria-label="그림에 넣을 장면 말로 입력">🎤 말로 입력</button>
           <button type="button" class="btn ghost" id="aiPromptFromDiaryBtn">일기 내용 불러오기</button>
           <button type="button" class="btn ghost" id="aiPromptClearBtn">지우기</button>
+          <span class="ai-prompt-count" id="aiPromptCount">0 / 600</span>
         </div>
         <p class="ai-prompt-note" id="aiPromptNote">여기에 적은 장면은 AI 그림에 <strong>최우선으로 꼭</strong> 반영돼요. 비워 두면 일기 제목·내용·날씨·기분으로 자동으로 그려요. (한글로 편하게 적어도 돼요!)</p>
       </div>
@@ -2313,16 +2333,20 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
 
   function updateAiPromptNote() {
     var note = $('aiPromptNote');
-    if (!note) return;
-    var filled = $('aiCustomPrompt') && $('aiCustomPrompt').value.trim();
-    note.innerHTML = filled
-      ? '적어 주신 장면은 AI 그림에 <strong>최우선으로 꼭</strong> 반영돼요. 마음에 안 들면 여기서 고쳐 쓰고 다시 그려 보세요.'
-      : '여기에 적은 장면은 AI 그림에 <strong>최우선으로 꼭</strong> 반영돼요. 비워 두면 일기 제목·내용·날씨·기분으로 자동으로 그려요. (한글로 편하게 적어도 돼요!)';
+    if (note) {
+      var filled = $('aiCustomPrompt') && $('aiCustomPrompt').value.trim();
+      note.innerHTML = filled
+        ? '적어 주신 장면은 AI 그림에 <strong>최우선으로 꼭</strong> 반영돼요. 마음에 안 들면 여기서 고쳐 쓰고 다시 그려 보세요.'
+        : '여기에 적은 장면은 AI 그림에 <strong>최우선으로 꼭</strong> 반영돼요. 비워 두면 일기 제목·내용·날씨·기분으로 자동으로 그려요. (한글로 편하게 적어도 돼요!)';
+    }
+    var count = $('aiPromptCount');
+    if (count) count.textContent = ($('aiCustomPrompt') ? $('aiCustomPrompt').value.length : 0) + ' / 600';
   }
 
   function onAiPromptFromDiary() {
     var ta = $('aiCustomPrompt');
     if (!ta) return;
+    if (promptSpeech.wantListen) stopPromptListening('switch');
     var text = buildDiarySceneText();
     if (!text) {
       showToast('먼저 이야기를 말하거나 일기를 다듬어 주세요. 일기 내용을 그림 설명으로 만들어 드려요');
@@ -2340,6 +2364,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   function onAiPromptClear() {
     var ta = $('aiCustomPrompt');
     if (!ta) return;
+    if (promptSpeech.wantListen) stopPromptListening('switch');
     ta.value = '';
     try { ta.focus(); } catch (e) {}
     updateAiPromptNote();
@@ -3489,6 +3514,8 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
 
   function startListening() {
     if (state.wantListen) return;
+    // 그림 장면 입력칸 마이크가 켜져 있으면 충돌하지 않도록 먼저 멈춘다
+    if (promptSpeech.wantListen) stopPromptListening('switch');
     if (!SpeechRecognitionCtor) {
       initSpeechNotice();
       showToast('이 브라우저는 음성 인식을 지원하지 않아요. 직접 입력해 주세요');
@@ -3562,6 +3589,8 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     releaseWakeLock();
     if (reason === 'error') {
       // 상태 문구는 호출한 쪽에서 설정
+    } else if (reason === 'switch') {
+      setStatus('마이크를 그림 장면 입력칸으로 옮겼어요. 그쪽에 말해 주세요');
     } else if (reason === 'auto') {
       setStatus('2분이 지나서 자동으로 멈췄어요. 이어서 말하려면 다시 눌러 주세요');
       if (finalText) showToast('이야기를 글로 적었어요 ✏️');
@@ -3584,9 +3613,259 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   }
 
   /* ================================================================
+   * 12-1. 그림 장면 입력칸의 ‘🎤 말로 입력’ 마이크
+   *   - 본문 마이크와 같은 SpeechRecognition 방식을 쓰고, 두 마이크는 서로 겹치지 않게 한쪽만 켠다.
+   * ================================================================ */
+  var PROMPT_MAX_LEN = 600;
+  var promptSpeech = {
+    wantListen: false,
+    rec: null,
+    base: '',
+    sessionFinal: '',
+    interim: '',
+    restartTimer: null,
+    autoTimer: null,
+    fatal: false,
+    ignoreInput: false
+  };
+
+  function setPromptMicUI(on) {
+    var btn = $('promptMicBtn');
+    if (!btn) return;
+    btn.classList.toggle('listening', on);
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.textContent = on ? '⏹ 듣기 멈추기' : '🎤 말로 입력';
+    btn.setAttribute('aria-label', on ? '그림 장면 듣기 멈추기' : '그림에 넣을 장면 말로 입력');
+  }
+
+  function dispatchPromptInput(ta) {
+    // 프로그램이 채운 글자도 화면의 안내·글자 수·버튼 힌트가 바로 갱신되도록 input 이벤트를 보낸다
+    promptSpeech.ignoreInput = true;
+    try {
+      var ev;
+      try { ev = new Event('input', { bubbles: true }); }
+      catch (e) { ev = document.createEvent('Event'); ev.initEvent('input', true, true); }
+      ta.dispatchEvent(ev);
+    } finally {
+      promptSpeech.ignoreInput = false;
+    }
+  }
+
+  function promptSpeechText() {
+    return joinSpeech(promptSpeech.base, promptSpeech.sessionFinal, promptSpeech.interim).slice(0, PROMPT_MAX_LEN);
+  }
+
+  function applyPromptSpeechText() {
+    var ta = $('aiCustomPrompt');
+    if (!ta) return;
+    var full = promptSpeechText();
+    if (ta.value === full) return;
+    ta.value = full;
+    try { ta.setSelectionRange(full.length, full.length); } catch (e) {}
+    dispatchPromptInput(ta);
+  }
+
+  function startPromptAutoTimer() {
+    stopPromptAutoTimer();
+    promptSpeech.autoTimer = setTimeout(function () {
+      if (promptSpeech.wantListen) stopPromptListening('auto');
+    }, 120000);
+  }
+  function stopPromptAutoTimer() {
+    clearTimeout(promptSpeech.autoTimer);
+    promptSpeech.autoTimer = null;
+  }
+
+  function showPromptSpeechError(code) {
+    var msg;
+    if (code === 'not-allowed' || code === 'service-not-allowed') {
+      msg = '마이크 권한이 없어요. 안내를 확인해 주세요';
+    } else if (code === 'network') {
+      msg = '인터넷에 연결되어 있지 않거나 음성 인식 서버에 닿지 못했어요. 연결을 확인해 주세요';
+    } else if (code === 'audio-capture') {
+      msg = '마이크를 찾지 못했어요. 입력칸에 직접 써 주세요';
+    } else if (code === 'language-not-supported') {
+      msg = '이 브라우저는 한국어 음성 인식을 지원하지 않아요. 직접 입력해 주세요';
+    } else {
+      msg = '음성 인식을 잠시 멈췄어요. 다시 눌러 시도하거나 직접 입력해 주세요';
+    }
+    setPromptMicUI(false);
+    showSpeechError(code); // 자세한 안내는 위쪽 ‘목소리로 이야기해요’ 안내 상자에도 함께 보여 준다
+    showToast(msg, 3200);
+  }
+
+  function handlePromptMicError(err) {
+    var name = err && err.name ? err.name : '';
+    if (name === 'NotAllowedError' || name === 'PermissionDeniedError' || name === 'SecurityError') {
+      showPromptSpeechError('not-allowed');
+      setStatus('마이크 권한이 없어요. 안내를 확인해 주세요');
+    } else if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+      showPromptSpeechError('audio-capture');
+      setStatus('마이크를 찾지 못했어요');
+    } else if (name === 'NotReadableError' || name === 'TrackStartError') {
+      showPromptSpeechError('audio-capture');
+      setStatus('마이크를 켜지 못했어요. 다른 앱이 쓰고 있는지 확인해 주세요');
+    } else {
+      showPromptSpeechError('unknown');
+      setStatus('마이크를 켜지 못했어요');
+    }
+  }
+
+  function startPromptRecSession() {
+    if (!promptSpeech.wantListen) return;
+    var rec;
+    try {
+      rec = new SpeechRecognitionCtor();
+    } catch (e) {
+      promptSpeech.wantListen = false;
+      stopPromptAutoTimer();
+      showPromptSpeechError('unknown');
+      return;
+    }
+    promptSpeech.rec = rec;
+    rec.lang = 'ko-KR';
+    rec.continuous = true;
+    rec.interimResults = true;
+    rec.maxAlternatives = 1;
+    var finalizedCount = 0; // 이 인식 세션에서 이미 확정된 결과 수 (중복 방지)
+    rec.onresult = function (event) {
+      var interim = '';
+      try {
+        var results = event.results || [];
+        for (var i = 0; i < results.length; i++) {
+          if (i < finalizedCount) continue;
+          var res = results[i];
+          var txt = res && res[0] && res[0].transcript ? res[0].transcript : '';
+          if (res && res.isFinal) {
+            promptSpeech.sessionFinal = joinSpeech(promptSpeech.sessionFinal, txt, '');
+            finalizedCount = i + 1;
+          } else {
+            interim += txt;
+          }
+        }
+      } catch (e) {}
+      promptSpeech.interim = interim;
+      applyPromptSpeechText();
+      if (promptSpeech.wantListen && promptSpeechText().length >= PROMPT_MAX_LEN) {
+        showToast('그림 설명은 600자까지 적을 수 있어요. 여기까지 받아 적었어요', 3200);
+        stopPromptListening('limit');
+      }
+    };
+    rec.onerror = function (event) {
+      var code = (event && event.error) ? event.error : 'unknown';
+      if (code === 'no-speech') return;
+      if (code === 'aborted') return;
+      promptSpeech.fatal = true;
+      stopPromptListening('error');
+      showPromptSpeechError(code);
+      setStatus('마이크를 멈췄어요. 아래 안내를 확인해 주세요');
+    };
+    rec.onend = function () {
+      promptSpeech.rec = null;
+      if (!promptSpeech.wantListen || promptSpeech.fatal) return;
+      clearTimeout(promptSpeech.restartTimer);
+      promptSpeech.restartTimer = setTimeout(function () {
+        if (promptSpeech.wantListen && !promptSpeech.fatal) startPromptRecSession();
+      }, 280);
+    };
+    try {
+      rec.start();
+    } catch (err) {
+      if (err && err.name === 'InvalidStateError') return;
+      promptSpeech.wantListen = false;
+      stopPromptAutoTimer();
+      showPromptSpeechError('unknown');
+    }
+  }
+
+  function startPromptListening() {
+    if (promptSpeech.wantListen) return;
+    if (!SpeechRecognitionCtor) {
+      initSpeechNotice();
+      showToast('이 브라우저는 음성 인식을 지원하지 않아요. 직접 입력해 주세요', 3000);
+      return;
+    }
+    if (!window.isSecureContext) {
+      showToast('지금 주소는 https://가 아니라서 마이크를 켤 수 없어요. https 주소에서 열어 주세요', 3200);
+      return;
+    }
+    // 본문 마이크가 켜져 있으면 충돌하지 않도록 먼저 멈춘 뒤 시작한다
+    if (state.wantListen) stopListening('switch');
+    var ta = $('aiCustomPrompt');
+    if (!ta) return;
+    promptSpeech.fatal = false;
+    promptSpeech.base = ta.value || '';
+    promptSpeech.sessionFinal = '';
+    promptSpeech.interim = '';
+
+    var begin = function () {
+      if (promptSpeech.wantListen) return;
+      if (state.wantListen) stopListening('switch');
+      promptSpeech.wantListen = true;
+      setPromptMicUI(true);
+      startPromptAutoTimer();
+      showToast('그림에 꼭 넣고 싶은 장면을 편하게 말해 주세요 🎤', 2400);
+      startPromptRecSession();
+    };
+
+    // 본문 마이크와 같이 getUserMedia로 권한·연결을 먼저 확인하고 바로 놓아준다
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
+        try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+        begin();
+      }).catch(function (err) {
+        handlePromptMicError(err);
+      });
+    } else {
+      begin();
+    }
+  }
+
+  function stopPromptListening(reason) {
+    var wasWanted = promptSpeech.wantListen;
+    promptSpeech.wantListen = false;
+    clearTimeout(promptSpeech.restartTimer);
+    promptSpeech.restartTimer = null;
+    stopPromptAutoTimer();
+    var rec = promptSpeech.rec;
+    promptSpeech.rec = null;
+    if (rec) {
+      rec.onend = null;
+      rec.onerror = null;
+      rec.onresult = null;
+      rec.onstart = null;
+      try { rec.stop(); } catch (e) {}
+      try { rec.abort(); } catch (e2) {}
+    }
+    if (promptSpeech.interim) {
+      promptSpeech.sessionFinal = joinSpeech(promptSpeech.sessionFinal, promptSpeech.interim, '');
+      promptSpeech.interim = '';
+    }
+    var added = (promptSpeech.sessionFinal || '').trim();
+    var finalText = joinSpeech(promptSpeech.base, promptSpeech.sessionFinal, '').slice(0, PROMPT_MAX_LEN);
+    var ta = $('aiCustomPrompt');
+    if (ta && wasWanted) {
+      if (ta.value !== finalText) ta.value = finalText;
+      try { ta.setSelectionRange(finalText.length, finalText.length); } catch (e) {}
+      dispatchPromptInput(ta);
+    }
+    promptSpeech.base = '';
+    promptSpeech.sessionFinal = '';
+    promptSpeech.interim = '';
+    setPromptMicUI(false);
+    if (reason === 'switch' || reason === 'error' || reason === 'limit') return;
+    if (reason === 'auto') {
+      showToast(added ? '2분이 지나 자동으로 멈췄어요. 말한 장면을 그림 설명에 적었어요 ✏️' : '2분이 지나 자동으로 멈췄어요. 이어서 말하려면 다시 눌러 주세요', 3000);
+    } else if (wasWanted) {
+      showToast(added ? '말한 장면을 그림 설명에 적었어요 ✏️' : '듣기를 멈췄어요. 다시 눌러 말해 보세요', 2400);
+    }
+  }
+
+  /* ================================================================
    * 13. 화면 전환 · 이벤트 연결
    * ================================================================ */
   function switchView(name) {
+    if (promptSpeech.wantListen) stopPromptListening('user');
     var map = { write: 'view-write', book: 'view-book', settings: 'view-settings' };
     Object.keys(map).forEach(function (k) {
       var el = $(map[k]);
@@ -3615,6 +3894,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
         if (state.wantListen || state.speechFatal) {
           if (state.wantListen) stopListening('user');
         }
+        if (promptSpeech.wantListen) stopPromptListening('user');
         switchView(this.dataset.view);
       });
     }
@@ -3623,6 +3903,11 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     $('micBtn').addEventListener('click', function () {
       if (state.wantListen) stopListening('user');
       else startListening();
+    });
+    // 그림 장면 입력칸의 ‘🎤 말로 입력’ 마이크
+    $('promptMicBtn').addEventListener('click', function () {
+      if (promptSpeech.wantListen) stopPromptListening('user');
+      else startPromptListening();
     });
 
     // 글 다듬기 · 글자 수
@@ -3657,6 +3942,15 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       updateAiPromptNote();
       var hint = $('aiHint');
       if (hint) hint.textContent = aiHintText();
+    });
+    // 듣는 중에 사용자가 입력칸을 직접 고치면, 고친 내용을 새 밑글로 삼아 그 뒤에 이어 붙인다
+    $('aiCustomPrompt').addEventListener('input', function () {
+      if (promptSpeech.ignoreInput) return;
+      if (promptSpeech.wantListen) {
+        promptSpeech.base = this.value;
+        promptSpeech.sessionFinal = '';
+        promptSpeech.interim = '';
+      }
     });
 
     // 저장 · 보내기 · 인쇄 (미리보기)
@@ -3795,6 +4089,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     // 화면을 내리면 녹음 중지
     document.addEventListener('visibilitychange', function () {
       if (document.hidden && state.wantListen) stopListening('user');
+      if (document.hidden && promptSpeech.wantListen) stopPromptListening('user');
     });
   }
 
