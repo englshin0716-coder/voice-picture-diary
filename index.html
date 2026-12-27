@@ -246,7 +246,7 @@ img, svg { max-width: 100%; }
 .app-main {
   max-width: 760px;
   margin: 0 auto;
-  padding: 6px 14px calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 30px);
+  padding: 6px 14px calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 6px);
 }
 @media (min-width: 820px) {
   .tabs {
@@ -964,14 +964,14 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
 .step-btn {
   display: inline-flex; align-items: center; gap: 4px;
   min-height: 40px; padding: 3px 11px 3px 4px;
-  border-radius: 999px; border: 2px solid transparent; background: transparent;
-  color: var(--muted); font-family: var(--font-hand); font-size: 15px; font-weight: 700;
+  border-radius: 999px; border: 2px solid var(--st-soft-border, var(--line)); background: var(--st-soft-bg, var(--paper-2));
+  color: #6B5842; font-family: var(--font-hand); font-size: 15px; font-weight: 700;
   transition: background .15s, border-color .15s, color .15s, box-shadow .12s, transform .1s;
 }
 .step-btn .step-emoji { font-size: 14px; line-height: 1; }
-.step-btn[data-step="1"] { --st-bg: #FFE8DB; --st-border: #FFB592; --st-shadow: #F29069; --st-solid: #EE7A4E; }
-.step-btn[data-step="2"] { --st-bg: #DFF0FF; --st-border: #97CCFF; --st-shadow: #6EB2EC; --st-solid: #3D95DE; }
-.step-btn[data-step="3"] { --st-bg: #E0F6E9; --st-border: #97DDB4; --st-shadow: #68C590; --st-solid: #35A66E; }
+.step-btn[data-step="1"] { --st-bg: #FFE8DB; --st-border: #FFB592; --st-shadow: #F29069; --st-solid: #EE7A4E; --st-soft-bg: #FFF4EE; --st-soft-border: #FFD8C6; }
+.step-btn[data-step="2"] { --st-bg: #DFF0FF; --st-border: #97CCFF; --st-shadow: #6EB2EC; --st-solid: #3D95DE; --st-soft-bg: #EEF7FF; --st-soft-border: #C4E3FF; }
+.step-btn[data-step="3"] { --st-bg: #E0F6E9; --st-border: #97DDB4; --st-shadow: #68C590; --st-solid: #35A66E; --st-soft-bg: #EEFAF2; --st-soft-border: #C3ECD5; }
 .step-num {
   width: 26px; height: 26px; border-radius: 50%;
   background: var(--paper-2); border: 1.5px solid var(--line-strong);
@@ -981,7 +981,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
 }
 .step-btn.active { color: #3A2A1E; background: var(--st-bg); border-color: var(--st-border); box-shadow: 0 3px 0 var(--st-shadow); }
 .step-btn.active .step-num { background: var(--st-solid); border-color: var(--st-solid); color: #fff; }
-.step-btn.done { color: var(--ink-soft); }
+.step-btn.done { color: #4E3D2B; }
 .step-btn.done .step-num { background: var(--st-bg); border-color: var(--st-border); color: #3A2A1E; }
 .step-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--st-shadow, var(--line-strong)); }
 .step-line { flex: 0 0 12px; height: 3px; border-radius: 3px; background: repeating-linear-gradient(90deg, var(--line-strong) 0 4px, transparent 4px 7px); }
@@ -998,7 +998,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
 @media (prefers-reduced-motion: reduce) { .step-panel.active { animation: none; } }
 
 /* 1화면 — v2.1 초등학생 그림책 첫 화면 */
-#stepPanel1.active { display: flex; flex-direction: column; min-height: calc(100dvh - 258px); }
+#stepPanel1.active { display: flex; flex-direction: column; min-height: calc(100dvh - 236px); }
 .step1-top { padding: 8px 12px 12px; margin-bottom: 9px; border-radius: 26px; }
 .step1-top .hero-date {
   display: inline-flex; align-items: center;
@@ -1103,13 +1103,14 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
 .qm-opt .qm-opt-emoji { font-size: 48px; line-height: 1.08; }
 .qm-opt:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--opt-shadow, #E3CFA9); }
 .qm-opt.active { border-color: var(--opt-active); background: var(--opt-active-bg); box-shadow: 0 5px 0 var(--opt-active-shadow), 0 0 0 3px rgba(240, 122, 79, .22); }
-.qm-opt.active::after {
-  content: "✓"; position: absolute; top: 8px; right: 8px;
+.qm-opt-check {
+  display: none; position: absolute; top: 8px; right: 8px;
   width: 27px; height: 27px; border-radius: 50%;
   background: var(--opt-active); color: #fff;
   font-family: var(--font); font-size: 15px; font-weight: 800; line-height: 27px; text-align: center;
   box-shadow: 0 2px 0 rgba(0, 0, 0, .14);
 }
+.qm-opt.active .qm-opt-check { display: block; }
 .qm-opt[data-id="맑음"] { --opt-bg: #FFF6D6; --opt-border: #FFD566; --opt-shadow: #EDBB3C; --opt-active: #F0A500; --opt-active-shadow: #C88600; --opt-active-bg: #FFF0B8; }
 .qm-opt[data-id="흐림"] { --opt-bg: #EEF3F8; --opt-border: #C5D4E2; --opt-shadow: #A3B6C8; --opt-active: #7E97AD; --opt-active-shadow: #647C92; --opt-active-bg: #E2EAF2; }
 .qm-opt[data-id="비"] { --opt-bg: #E0F0FF; --opt-border: #96CCFF; --opt-shadow: #6BB0EF; --opt-active: #3C94E0; --opt-active-shadow: #2A77BE; --opt-active-bg: #D2E8FF; }
@@ -1177,7 +1178,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   display: flex;
   flex-direction: column;
   justify-content: center;
-  min-height: calc(100dvh - 268px);
+  min-height: calc(100dvh - 238px);
 }
 .step3-card .diary-title { font-family: var(--font-hand); font-size: 22px; font-weight: 700; margin: 0 0 3px; }
 .step3-card .diary-body {
@@ -2548,7 +2549,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       b.setAttribute('data-id', w.id);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       b.setAttribute('aria-label', '날씨 ' + w.id);
-      b.innerHTML = '<span class="qm-opt-emoji" aria-hidden="true">' + w.emoji + '</span><span>' + w.id + '</span>';
+      b.innerHTML = '<span class="qm-opt-emoji" aria-hidden="true">' + w.emoji + '</span><span>' + w.id + '</span><span class="qm-opt-check" aria-hidden="true">✓</span>';
       b.addEventListener('click', function () {
         state.weather = w.id;
         buildChips();
@@ -2569,7 +2570,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       b.setAttribute('data-id', m.id);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
       b.setAttribute('aria-label', '기분 ' + m.id);
-      b.innerHTML = '<span class="qm-opt-emoji" aria-hidden="true">' + m.emoji + '</span><span>' + m.id + '</span>';
+      b.innerHTML = '<span class="qm-opt-emoji" aria-hidden="true">' + m.emoji + '</span><span>' + m.id + '</span><span class="qm-opt-check" aria-hidden="true">✓</span>';
       b.addEventListener('click', function () {
         state.mood = m.id;
         buildChips();
