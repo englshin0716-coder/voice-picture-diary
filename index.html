@@ -1061,6 +1061,8 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
 .step1-mic .mic-btn { width: 126px; height: 126px; }
 .step1-mic .mic-btn svg { width: 54px; height: 54px; stroke-width: 2.05; }
 .step1-mic .mic-label { font-size: 19px; }
+/* v2.4.2: 화면이 큰 휴대폰(≈780px+)에서도 마이크 카드가 지나치게 늘어나지 않게 상한 */
+@media (max-width: 819px) { .step1-mic { max-height: 300px; } }
 .step1-bottom { margin-top: 0; }
 .step1-bottom .example-row { margin-top: 0; }
 .example-label { display: block; font-size: 12.5px; color: var(--ink-soft); font-weight: 700; margin-bottom: 4px; }
