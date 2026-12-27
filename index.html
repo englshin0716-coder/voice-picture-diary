@@ -201,7 +201,7 @@ img, svg { max-width: 100%; }
 .app-header {
   max-width: 760px;
   margin: 0 auto;
-  padding: 8px 14px 2px;
+  padding: 6px 14px 0;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -226,9 +226,10 @@ img, svg { max-width: 100%; }
 .brand-text p { font-size: 12.5px; color: var(--ink-soft); line-height: 1.42; margin-top: 5px; font-weight: 600; }
 .mascot-sticker {
   flex: 0 0 auto;
-  width: 100px; height: 100px;
+  /* v2.4.2: 안드로이드 짧은 화면 대응 — 헤더·마스코트 살짝 축소 (100 → 80) */
+  width: 80px; height: 80px;
   margin: 0 2px 0 0;
-  border-radius: 26px;
+  border-radius: 22px;
   background: #FBF3E1;
   border: 2px solid #EFDFBE;
   box-shadow: 0 4px 0 #EAD4A9, 0 10px 18px rgba(140, 100, 50, .16);
@@ -268,7 +269,8 @@ img, svg { max-width: 100%; }
 .app-main {
   max-width: 760px;
   margin: 0 auto;
-  padding: 6px 14px calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 6px);
+  /* v2.4.2: 하단 탭바와 여유(14px) — '글로 쓰기' 버튼이 탭바에 가리지 않도록 */
+  padding: 4px 14px calc(var(--tabbar-h) + env(safe-area-inset-bottom, 0px) + 14px);
 }
 @media (min-width: 820px) {
   .tabs {
@@ -417,7 +419,7 @@ p { line-height: 1.6; color: var(--ink-soft); font-size: 14.5px; }
 .mic-card { text-align: center; }
 .mic-card .card-title { justify-content: center; }
 .mic-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 8px 0 4px; }
-.mic-stage { position: relative; display: flex; align-items: center; justify-content: center; padding: 4px; }
+.mic-stage { position: relative; display: flex; align-items: center; justify-content: center; padding: 2px; }
 .mic-spark, .mic-note { position: absolute; pointer-events: none; user-select: none; line-height: 1; z-index: 2; }
 .mic-spark { font-size: 21px; animation: sparkTwinkle 2.2s ease-in-out infinite; filter: drop-shadow(0 0 6px rgba(255, 209, 70, .7)); }
 .mic-note { font-size: 20px; animation: noteFloat 3s ease-in-out infinite; filter: drop-shadow(0 2px 3px rgba(120, 80, 40, .18)); }
@@ -484,9 +486,9 @@ p { line-height: 1.6; color: var(--ink-soft); font-size: 14.5px; }
 .mic-label { font-size: 19px; font-weight: 700; font-family: var(--font-hand); color: var(--ink); letter-spacing: .01em; }
 .mic-status-row {
   display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 8px;
-  min-height: 26px;
-  margin-top: 4px;
-  font-size: 13.5px; color: var(--muted); font-weight: 600;
+  min-height: 22px;
+  margin-top: 2px;
+  font-size: 13px; color: var(--muted); font-weight: 600;
 }
 .status-dot {
   width: 9px; height: 9px; border-radius: 50%;
@@ -982,10 +984,10 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
 }
 
 /* ============ 14-3. v2.1 초등학생 그림책 3화면 (1 말하기 · 2 만들기 · 3 완성) ============ */
-.step-nav { display: flex; align-items: center; justify-content: center; gap: 3px; margin: 0 auto 6px; max-width: 420px; }
+.step-nav { display: flex; align-items: center; justify-content: center; gap: 3px; margin: 0 auto 4px; max-width: 420px; }
 .step-btn {
   display: inline-flex; align-items: center; gap: 4px;
-  min-height: 40px; padding: 3px 11px 3px 4px;
+  min-height: 36px; padding: 2px 11px 2px 4px;
   border-radius: 999px; border: 2px solid var(--st-soft-border, var(--line)); background: var(--st-soft-bg, var(--paper-2));
   color: #6B5842; font-family: var(--font-hand); font-size: 15px; font-weight: 700;
   transition: background .15s, border-color .15s, color .15s, box-shadow .12s, transform .1s;
@@ -1020,20 +1022,21 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
 @media (prefers-reduced-motion: reduce) { .step-panel.active { animation: none; } }
 
 /* 1화면 — v2.1 초등학생 그림책 첫 화면 */
-#stepPanel1.active { display: flex; flex-direction: column; min-height: calc(100dvh - 236px); }
-.step1-top { padding: 8px 12px 12px; margin-bottom: 9px; border-radius: 26px; }
+/* v2.4.2: 1화면 세로 간격 축소 — 안드로이드 인앱/커스텀탭(≈690~780px 높이)에서 '글로 쓰기'까지 한 화면에 (236→210 = 헤더·탭네비·하단여백 합) */
+#stepPanel1.active { display: flex; flex-direction: column; min-height: calc(100dvh - 210px); }
+.step1-top { padding: 5px 12px 7px; margin-bottom: 7px; border-radius: 24px; }
 .step1-top .hero-date {
   display: inline-flex; align-items: center;
-  margin: 0 0 8px 2px;
+  margin: 0 0 5px 2px;
   font-size: 12.5px; font-weight: 800; color: var(--accent-deep);
   background: var(--paper-2); border: 1.5px dashed var(--line-strong);
-  border-radius: 999px; padding: 2px 10px;
+  border-radius: 999px; padding: 1px 10px;
 }
-.qm-big-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.qm-big-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .qm-big {
-  display: flex; align-items: center; gap: 8px;
-  min-height: 62px; padding: 6px 10px 7px 12px;
-  border-radius: 22px; border: 2.5px solid var(--qm-border);
+  display: flex; align-items: center; gap: 6px;
+  min-height: 50px; padding: 4px 8px 5px 10px;
+  border-radius: 20px; border: 2.5px solid var(--qm-border);
   background: var(--qm-bg);
   color: #3A2A1E;
   box-shadow: 0 5px 0 var(--qm-shadow), 0 8px 14px rgba(150, 110, 60, .10);
@@ -1043,28 +1046,28 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
 .qm-weather { --qm-bg: #FFF5D1; --qm-border: #FFD25E; --qm-shadow: #EBB735; }
 .qm-mood { --qm-bg: #FFE9F0; --qm-border: #FFA9C2; --qm-shadow: #F183A2; }
 .qm-big:active { transform: translateY(3px); box-shadow: 0 2px 0 var(--qm-shadow); }
-.qm-big-emoji { font-size: 31px; line-height: 1; flex: 0 0 auto; filter: drop-shadow(0 2px 2px rgba(120, 80, 40, .18)); }
-.qm-big-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.12; min-width: 0; }
-.qm-big-tag { font-family: var(--font); font-size: 11.5px; font-weight: 800; color: #8A6A3E; letter-spacing: .02em; }
-.qm-big-val { font-family: var(--font-hand); font-size: 22px; font-weight: 700; color: #3A2A1E; white-space: nowrap; }
-.qm-big-caret { margin-left: auto; align-self: flex-end; margin-bottom: 4px; font-size: 15px; font-weight: 800; color: #8A6A3E; }
+.qm-big-emoji { font-size: 26px; line-height: 1; flex: 0 0 auto; filter: drop-shadow(0 2px 2px rgba(120, 80, 40, .18)); }
+.qm-big-text { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1; min-width: 0; }
+.qm-big-tag { font-family: var(--font); font-size: 11px; font-weight: 800; color: #8A6A3E; letter-spacing: .02em; }
+.qm-big-val { font-family: var(--font-hand); font-size: 19px; font-weight: 700; color: #3A2A1E; white-space: nowrap; }
+.qm-big-caret { margin-left: auto; align-self: flex-end; margin-bottom: 3px; font-size: 14px; font-weight: 800; color: #8A6A3E; }
 
 .step1-mic {
   flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; align-items: center;
-  padding: 12px 14px 10px; margin-bottom: 9px; border-radius: 30px;
+  padding: 8px 14px 8px; margin-bottom: 7px; border-radius: 30px;
   background: radial-gradient(circle at 50% 34%, var(--paper) 0%, var(--paper) 58%, var(--paper-2) 100%);
 }
-.step1-mic .mic-wrap { padding: 0; gap: 8px; }
-.step1-mic .mic-btn { width: 158px; height: 158px; }
-.step1-mic .mic-btn svg { width: 68px; height: 68px; stroke-width: 2.05; }
-.step1-mic .mic-label { font-size: 21px; }
+.step1-mic .mic-wrap { padding: 0; gap: 6px; }
+.step1-mic .mic-btn { width: 126px; height: 126px; }
+.step1-mic .mic-btn svg { width: 54px; height: 54px; stroke-width: 2.05; }
+.step1-mic .mic-label { font-size: 19px; }
 .step1-bottom { margin-top: 0; }
 .step1-bottom .example-row { margin-top: 0; }
-.example-label { display: block; font-size: 12.5px; color: var(--ink-soft); font-weight: 700; margin-bottom: 7px; }
-.sample-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.example-label { display: block; font-size: 12.5px; color: var(--ink-soft); font-weight: 700; margin-bottom: 4px; }
+.sample-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .sample-row .chip {
-  justify-content: center; min-height: 47px; padding: 0 6px;
-  font-size: 16px; white-space: nowrap; border-radius: 18px;
+  justify-content: center; min-height: 40px; padding: 0 6px;
+  font-size: 15px; white-space: nowrap; border-radius: 16px;
   background: var(--sp-bg); border: 2px solid var(--sp-border); color: #3A2A1E;
   box-shadow: 0 4px 0 var(--sp-shadow);
 }
@@ -1082,9 +1085,9 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
 .link-dot { color: var(--line-strong); font-size: 12px; }
 .link-btn.step1-link {
   display: flex; align-items: center; justify-content: center; gap: 6px;
-  width: fit-content; margin: 9px auto 0;
-  min-height: 46px; padding: 0 22px;
-  border-radius: 18px; border: 2px dashed #C7B592;
+  width: fit-content; margin: 6px auto 0;
+  min-height: 40px; padding: 0 20px;
+  border-radius: 16px; border: 2px dashed #C7B592;
   background: var(--paper); color: var(--ink);
   font-family: var(--font-hand); font-size: 16px; font-weight: 700;
   text-decoration: none; box-shadow: 0 3px 0 var(--line-strong);
@@ -1416,20 +1419,20 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
 /* ============ 15. 작은 화면 보정 ============ */
 @media (max-width: 380px) {
   .brand-text h1 { font-size: 22px; }
-  .mascot-sticker { width: 86px; height: 86px; border-radius: 22px; }
+  .mascot-sticker { width: 74px; height: 74px; border-radius: 20px; }
   .card { padding: 16px 13px; }
   .filter-card { padding: 9px 10px; gap: 6px; }
   .filter-item select { padding: 6px 6px; font-size: 13px; }
   .book-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
   .mic-btn { width: 104px; height: 104px; }
   .mic-btn svg { width: 44px; height: 44px; }
-  .step1-mic .mic-btn { width: 138px; height: 138px; }
-  .step1-mic .mic-btn svg { width: 60px; height: 60px; }
-  .step1-mic .mic-label { font-size: 19px; }
-  .qm-big { min-height: 58px; padding: 5px 8px 6px 10px; gap: 6px; }
-  .qm-big-emoji { font-size: 27px; }
-  .qm-big-val { font-size: 19px; }
-  .sample-row .chip { font-size: 14.5px; min-height: 44px; }
+  .step1-mic .mic-btn { width: 114px; height: 114px; }
+  .step1-mic .mic-btn svg { width: 48px; height: 48px; }
+  .step1-mic .mic-label { font-size: 18px; }
+  .qm-big { min-height: 46px; padding: 4px 6px 4px 8px; gap: 5px; }
+  .qm-big-emoji { font-size: 23px; }
+  .qm-big-val { font-size: 18px; }
+  .sample-row .chip { font-size: 14px; min-height: 38px; }
   .qm-opt { min-height: 104px; }
   .qm-opt .qm-opt-emoji { font-size: 42px; }
 }
@@ -1763,7 +1766,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
         <li>‘카톡용 그림 편지 보내기 (PNG)’는 그림 편지 한 장을 만들어 휴대폰 공유 창(카톡·문자 등)으로 보내요. 공유 창이 없으면 사진(PNG)으로 저장돼요.</li>
         <li>제목·버튼 글씨는 <strong>학교안심 그림일기</strong> 글꼴(한국교육학술정보원 KERIS, SIL Open Font License 1.1)을 써요. 상업적 이용·웹 탑재가 허용된 무료 글꼴이에요.</li>
       </ul>
-      <p class="fine">톡톡 그림일기 v2.4.1</p>
+      <p class="fine">톡톡 그림일기 v2.4.2</p>
     </div>
   </section>
 </main>
