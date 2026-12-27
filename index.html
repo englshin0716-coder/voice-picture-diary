@@ -1771,12 +1771,6 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     return s;
   }
 
-  var WEATHER_TEST = {
-    '맑음': /맑|화창|햇살|쨍|해가 (떴|났|반짝)|해님|햇빛|볕/,
-    '흐림': /흐리|흐렸|구름|먹구름/,
-    '비': /비가|비 왔|비 와|비 내리|비 내렸|비 오|소나기|장마|우산|빗물|빗방울/,
-    '눈': /눈이|눈 왔|눈이 와|눈 와|눈 오|함박눈|첫눈|눈사람|눈싸|하얀 ?눈|소복/
-  };
   /* v2.0: 사용자가 말하거나 적은 문장에서 날씨를 스스로 알아채 날씨 선택을 자동 보정한다 */
   var WEATHER_DETECT = [
     { id: '눈', re: /눈이|눈을|눈은|눈도|눈 왔|눈 와|눈 오|눈 내리|눈 내렸|함박눈|첫눈|눈사람|눈싸|하얀 ?눈|소복|(^|\s)눈(\s|[.,!?~]|$)/ },
@@ -1792,26 +1786,6 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     }
     return null;
   }
-  var MOOD_TEST = {
-    '신남': /신나|신났|재밌|재미있|즐거|즐겁|설레/,
-    '행복': /행복|기뻤|기뻐|좋았|웃었|따뜻|포근|감사/,
-    '보통': /보통|그냥|평범/,
-    '속상': /속상|슬펐|슬퍼|서운|울었|화가|짜증|아쉬/
-  };
-  /* v2.0: 추위·겨울 표현이 있는 글에 ‘맑고 화창했어요’ 같은 모순된 날씨 문장을 붙이지 않는다 */
-  var COLD_TEST = /추워|추운|추웠|추우|춥|한파|얼어|얼음|시려|시린|쌀쌀|입김|목도리|장갑|패딩|방한|따뜻한 옷|두꺼운 옷|코트/;
-  var WEATHER_LINE = {
-    '맑음': '오늘은 하늘이 맑고 화창했어요.',
-    '흐림': '오늘은 하늘이 잔뜩 흐렸어요.',
-    '비': '오늘은 비가 촉촉이 내렸어요.',
-    '눈': '오늘은 하얀 눈이 소복이 내렸어요.'
-  };
-  var MOOD_LINE = {
-    '신남': '정말 신나고 즐거운 하루였어요!',
-    '행복': '마음이 따뜻해지는 행복한 하루였어요.',
-    '보통': '오늘도 소중한 하루를 보냈어요.',
-    '속상': '조금 속상했지만 내일은 더 좋은 날이 될 거예요.'
-  };
 
   var TITLE_RULES = [
     [/강아지|멍멍|댕댕|퍼피/, '강아지를 만난 날'],
@@ -1867,10 +1841,23 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     return (moodTitle + ' ' + wWord).trim();
   }
 
+  /* v2.1: 문장 부호 기준으로만 나눠, 사용자가 말하거나 적은 문장을 한 글자도 바꾸지 않고 그대로 담는다 */
+  function splitKeptSentences(t) {
+    var out = [];
+    var re = /[^.!?~…]+[.!?~…]*/g;
+    var m;
+    while ((m = re.exec(t))) {
+      var p = m[0].replace(/\s+/g, ' ').trim();
+      if (p) out.push(p);
+    }
+    if (!out.length && t.trim()) out.push(t.trim());
+    return out;
+  }
+
   function polishDiary(raw, weather, mood) {
     var cleaned = cleanSpoken(raw);
     if (!cleaned) return null;
-    var parts = splitSentences(cleaned);
+    var parts = splitKeptSentences(cleaned);
     var sentences = [];
     for (var i = 0; i < parts.length; i++) {
       var s = finalizeSentence(parts[i]);
@@ -1878,32 +1865,12 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     }
     if (!sentences.length) return null;
 
-    // v2.0: 본문에 날씨 표현이 있으면 그 날씨로 자동 보정하고, 모순되는 날씨 문장을 절대 붙이지 않는다
+    // 본문에 날씨 표현이 있으면 날씨 선택만 자동 보정한다 (가짜 문장은 첫 문장·마지막 문장 어디에도 넣지 않는다)
     var detected = detectWeatherFromText(cleaned);
     var effWeather = detected || weather;
-    var coldMention = COLD_TEST.test(cleaned);
-    var all = sentences.join(' ');
-    if (sentences.length <= 1) {
-      var wLine = WEATHER_LINE[effWeather];
-      var mLine = MOOD_LINE[mood];
-      var wRe = WEATHER_TEST[effWeather];
-      var mRe = MOOD_TEST[mood];
-      var skipSunny = coldMention && effWeather === '맑음';
-      if (wLine && wRe && !wRe.test(all) && !detected && !skipSunny) sentences.unshift(wLine);
-      if (mLine && mRe && !mRe.test(all)) sentences.push(mLine);
-    }
-
-    if (sentences.length > 4) {
-      var head = sentences.slice(0, 3);
-      var tail = sentences.slice(3).join(' ').replace(/\s+/g, ' ').replace(/([.!?])\s+(?=\S)/g, '$1 ');
-      var merged = finalizeSentence(tail.replace(/[.!?]\s+/g, ' '));
-      if (merged) head.push(merged);
-      sentences = head;
-    }
-
     var body = sentences.join('\n');
     var title = makeTitle(cleaned, effWeather, mood);
-    return { title: title, body: body, sentences: sentences, weather: effWeather, weatherChanged: !!detected && detected !== weather, coldMention: coldMention };
+    return { title: title, body: body, sentences: sentences, weather: effWeather, weatherChanged: !!detected && detected !== weather };
   }
 
   /* ================================================================
