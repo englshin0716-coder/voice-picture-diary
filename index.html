@@ -956,9 +956,26 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
 .tertiary-row .ai-hint { flex: 1 1 100%; text-align: left; font-size: 11.5px; }
 
 /* 3화면 */
-.step3-card { padding: 11px 13px 10px; margin-bottom: 6px; }
-.step3-card .diary-meta { margin-bottom: 6px; }
-.step3-card .diary-art { margin-bottom: 8px; aspect-ratio: 16 / 10; max-height: 168px; }
+.step3-card { padding: 10px 13px 8px; margin-bottom: 6px; }
+.step3-card .diary-meta { margin-bottom: 5px; }
+.step3-card .diary-art {
+  margin-bottom: 6px;
+  aspect-ratio: auto;
+  height: auto;
+  max-height: 220px;
+  min-height: 120px;
+  display: flex; align-items: center; justify-content: center;
+  padding: 0;
+  background: var(--paper-2);
+}
+.step3-card .diary-art > svg,
+.step3-card .diary-art > img {
+  width: auto; height: auto;
+  max-width: 100%; max-height: 220px;
+  object-fit: contain;
+  border-radius: 12px;
+  display: block;
+}
 .step3-card .diary-title { font-size: 19px; margin: 2px 0 5px; }
 .step3-card .diary-body {
   font-size: 15px; line-height: 30px; padding: 2px 2px 2px;
@@ -966,11 +983,11 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   background-position: 0 2px;
 }
 .step3-card .diary-foot { display: none; }
-.step3-badge { margin: 0 0 8px; min-height: 0; justify-content: center; }
+.step3-badge { margin: 0 0 6px; min-height: 0; justify-content: center; }
 .step3-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.step3-actions .btn { min-height: 54px; padding: 0 6px; font-size: 15px; border-radius: 16px; }
-.step3-read { margin-top: 8px; }
-.step3-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 2px; margin-top: 8px; }
+.step3-actions .btn { min-height: 52px; padding: 0 6px; font-size: 15px; border-radius: 16px; }
+.step3-read { margin-top: 6px; min-height: 48px; }
+.step3-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 2px; margin-top: 6px; }
 .step3-links .link-btn { min-height: 34px; padding: 6px 5px; }
 
 /* ============ 15. 작은 화면 보정 ============ */
@@ -1781,6 +1798,8 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     '보통': /보통|그냥|평범/,
     '속상': /속상|슬펐|슬퍼|서운|울었|화가|짜증|아쉬/
   };
+  /* v2.0: 추위·겨울 표현이 있는 글에 ‘맑고 화창했어요’ 같은 모순된 날씨 문장을 붙이지 않는다 */
+  var COLD_TEST = /추워|추운|추웠|추우|춥|한파|얼어|얼음|시려|시린|쌀쌀|입김|목도리|장갑|패딩|방한|따뜻한 옷|두꺼운 옷|코트/;
   var WEATHER_LINE = {
     '맑음': '오늘은 하늘이 맑고 화창했어요.',
     '흐림': '오늘은 하늘이 잔뜩 흐렸어요.',
@@ -1862,13 +1881,15 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     // v2.0: 본문에 날씨 표현이 있으면 그 날씨로 자동 보정하고, 모순되는 날씨 문장을 절대 붙이지 않는다
     var detected = detectWeatherFromText(cleaned);
     var effWeather = detected || weather;
+    var coldMention = COLD_TEST.test(cleaned);
     var all = sentences.join(' ');
     if (sentences.length <= 1) {
       var wLine = WEATHER_LINE[effWeather];
       var mLine = MOOD_LINE[mood];
       var wRe = WEATHER_TEST[effWeather];
       var mRe = MOOD_TEST[mood];
-      if (wLine && wRe && !wRe.test(all) && !detected) sentences.unshift(wLine);
+      var skipSunny = coldMention && effWeather === '맑음';
+      if (wLine && wRe && !wRe.test(all) && !detected && !skipSunny) sentences.unshift(wLine);
       if (mLine && mRe && !mRe.test(all)) sentences.push(mLine);
     }
 
@@ -1882,7 +1903,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
 
     var body = sentences.join('\n');
     var title = makeTitle(cleaned, effWeather, mood);
-    return { title: title, body: body, sentences: sentences, weather: effWeather, weatherChanged: !!detected && detected !== weather };
+    return { title: title, body: body, sentences: sentences, weather: effWeather, weatherChanged: !!detected && detected !== weather, coldMention: coldMention };
   }
 
   /* ================================================================
@@ -2399,7 +2420,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     if (art.type === 'photo') {
       badge.innerHTML = '<span class="art-badge">📷 내가 첨부한 사진</span>';
     } else if (art.type === 'ai') {
-      badge.innerHTML = '<span class="art-badge ai">🤖 AI가 그린 그림' + (art.model ? ' · ' + esc(art.model) : '') + '</span>';
+      badge.innerHTML = '<span class="art-badge ai">🎨 AI가 그린 그림</span>';
     } else if (art.type === 'sample' && SEED_IMAGES[art.key]) {
       badge.innerHTML = '<span class="art-badge sample">🖼️ 샘플 삽화 · 무료</span>';
     } else {
