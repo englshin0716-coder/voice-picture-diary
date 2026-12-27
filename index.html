@@ -311,8 +311,8 @@ p { line-height: 1.6; color: var(--ink-soft); font-size: 14.5px; }
 .action-row .btn { flex: 1 1 auto; }
 
 .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
-#weatherRow, #moodRow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
-#weatherRow .chip, #moodRow .chip { justify-content: center; padding: 0 4px; font-size: 14px; gap: 4px; white-space: nowrap; }
+#weatherRow, #moodRow { display: flex; gap: 3px; }
+#weatherRow .chip, #moodRow .chip { width: 30px; height: 30px; min-height: 30px; justify-content: center; padding: 0; font-size: 15px; line-height: 1; gap: 0; white-space: nowrap; border-radius: 50%; }
 .chip {
   display: inline-flex; align-items: center; gap: 6px;
   min-height: 44px;
@@ -872,10 +872,111 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   .voice-choice .voice-name { font-size: 13.5px; }
 }
 
+/* ============ 14-3. v2.0 딱 3화면 (1 말하기 · 2 만들기 · 3 완성) ============ */
+.step-nav { display: flex; align-items: center; justify-content: center; gap: 4px; margin: 0 auto 8px; max-width: 420px; }
+.step-btn {
+  display: inline-flex; align-items: center; gap: 5px;
+  min-height: 36px; padding: 3px 9px 3px 4px;
+  border-radius: 999px; border: 1.5px solid transparent; background: transparent;
+  color: var(--muted); font-size: 13px; font-weight: 700;
+  transition: background .15s, border-color .15s, color .15s;
+}
+.step-num {
+  width: 23px; height: 23px; border-radius: 50%;
+  background: var(--paper-2); border: 1.5px solid var(--line-strong);
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 800; line-height: 1;
+}
+.step-btn.active { color: var(--ink); background: var(--paper); border-color: var(--line); box-shadow: var(--shadow-sm); }
+.step-btn.active .step-num { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.step-btn.done .step-num { background: var(--chip-sel-bg); border-color: var(--chip-sel-border); color: var(--chip-sel-ink); }
+.step-line { flex: 0 0 14px; height: 2px; border-radius: 2px; background: var(--line-strong); }
+@media (max-width: 380px) {
+  .step-nav { gap: 2px; }
+  .step-btn { padding: 3px 6px 3px 3px; font-size: 12px; gap: 4px; }
+  .step-line { flex-basis: 8px; }
+}
+
+.step-panel { display: none; }
+.step-panel.active { display: block; animation: viewIn .2s ease-out; }
+@media (prefers-reduced-motion: reduce) { .step-panel.active { animation: none; } }
+
+/* 1화면 */
+#stepPanel1.active { display: flex; flex-direction: column; min-height: calc(100dvh - 222px); }
+.step1-top { padding: 10px 12px 9px; margin-bottom: 10px; }
+.step1-top .hero-line { font-size: 14px; }
+.qm-row { display: flex; align-items: center; gap: 4px; margin-top: 8px; padding-top: 7px; border-top: 1px dashed var(--line); }
+.qm-tag { flex: 0 0 auto; font-size: 11.5px; font-weight: 800; color: var(--muted); }
+.qm-chips { display: flex; gap: 3px; }
+.qm-gap { flex: 0 0 6px; }
+.qm-chips .chip.active { box-shadow: 0 0 0 2px var(--chip-sel-border); }
+.step1-mic { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 12px 14px 10px; margin-bottom: 8px; }
+.step1-mic .mic-wrap { padding: 0; gap: 10px; }
+.step1-mic .mic-btn { width: 146px; height: 146px; }
+.step1-mic .mic-btn svg { width: 62px; height: 62px; }
+.step1-mic .mic-label { font-size: 17px; }
+.step1-bottom { margin-top: 0; }
+.step1-bottom .example-row { margin-top: 0; }
+.sample-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+.sample-row .chip { justify-content: center; min-height: 42px; padding: 0 6px; font-size: 13.5px; white-space: nowrap; }
+.step1-link { display: block; margin: 8px auto 2px; color: var(--ink-soft); }
+.link-btn {
+  background: none; border: 0; padding: 8px 6px; min-height: 38px;
+  font-size: 12.5px; font-weight: 700; color: var(--muted);
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.link-btn:active { color: var(--accent-deep); }
+.link-dot { color: var(--line-strong); font-size: 12px; }
+
+/* 2화면 */
+.step2-card { padding: 13px 13px 13px; margin-bottom: 10px; }
+.step2-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.step2-label-row .field-label { margin: 0; font-size: 14px; color: var(--ink-soft); }
+.continue-mic-btn { flex: 0 0 auto; min-height: 36px !important; padding: 0 11px !important; font-size: 12.5px !important; border-radius: 12px !important; border-color: var(--accent) !important; color: var(--accent-deep) !important; font-weight: 800 !important; }
+.continue-mic-btn.listening {
+  background: linear-gradient(135deg, #FF8C8C, #E24646 58%, #C23636) !important;
+  border-color: #C23636 !important; color: #fff !important;
+  animation: promptMicGlow 1.5s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) { .continue-mic-btn.listening { animation: none; } }
+.step2-card .raw-input { min-height: 100px; }
+.inline-status { margin-top: 6px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.inline-status:empty { display: none; }
+.style-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.style-row .chip { justify-content: center; }
+.step2-card .ai-prompt-box { margin-top: 11px; padding: 10px 10px; }
+.step2-card .ai-prompt-box .field-label { font-size: 13px; }
+.step2-card .ai-prompt-input { min-height: 88px; }
+.step2-card .ai-prompt-note { font-size: 11.5px; margin-top: 6px; }
+.make-btn { margin-top: 12px; min-height: 56px; font-size: 17px; letter-spacing: -0.01em; }
+.secondary-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.secondary-row .btn { min-height: 46px; padding: 0 6px; font-size: 14px; border-radius: 14px; }
+.tertiary-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tertiary-row .btn.small { min-height: 38px; font-size: 12.5px; padding: 0 10px; border-radius: 11px; }
+.tertiary-row .ai-hint { flex: 1 1 100%; text-align: left; font-size: 11.5px; }
+
+/* 3화면 */
+.step3-card { padding: 11px 13px 10px; margin-bottom: 6px; }
+.step3-card .diary-meta { margin-bottom: 6px; }
+.step3-card .diary-art { margin-bottom: 8px; aspect-ratio: 16 / 10; max-height: 168px; }
+.step3-card .diary-title { font-size: 19px; margin: 2px 0 5px; }
+.step3-card .diary-body {
+  font-size: 15px; line-height: 30px; padding: 2px 2px 2px;
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 29px, var(--rule) 29px, var(--rule) 30px);
+  background-position: 0 2px;
+}
+.step3-card .diary-foot { display: none; }
+.step3-badge { margin: 0 0 8px; min-height: 0; justify-content: center; }
+.step3-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.step3-actions .btn { min-height: 54px; padding: 0 6px; font-size: 15px; border-radius: 16px; }
+.step3-read { margin-top: 8px; }
+.step3-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 2px; margin-top: 8px; }
+.step3-links .link-btn { min-height: 34px; padding: 6px 5px; }
+
 /* ============ 15. 작은 화면 보정 ============ */
 @media (max-width: 380px) {
   .brand-text h1 { font-size: 19px; }
-  #weatherRow .chip, #moodRow .chip { font-size: 13px; gap: 3px; }
+  #weatherRow .chip, #moodRow .chip { width: 28px; height: 28px; min-height: 28px; font-size: 14px; }
   .card { padding: 16px 13px; }
   .filter-card { padding: 9px 10px; gap: 6px; }
   .filter-item select { padding: 6px 6px; font-size: 13px; }
@@ -912,101 +1013,140 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
 
 <main class="app-main" id="main">
 
-  <!-- ================= 오늘 편지 ================= -->
+  <!-- ================= 오늘 편지 (v2.0 · 딱 3화면) ================= -->
   <section class="view active" id="view-write" role="tabpanel" aria-labelledby="tab-write">
-    <div class="card hero-card">
-      <p class="hero-line">오늘 있었던 일을 <strong>목소리로</strong> 말해 보세요</p>
-      <p class="hero-date" id="todayLabel"></p>
-    </div>
+    <nav class="step-nav" id="stepNav" aria-label="편지 만들기 3단계">
+      <button type="button" class="step-btn active" data-step="1" aria-current="step">
+        <span class="step-num">1</span><span class="step-name">말하기</span>
+      </button>
+      <span class="step-line" aria-hidden="true"></span>
+      <button type="button" class="step-btn" data-step="2">
+        <span class="step-num">2</span><span class="step-name">만들기</span>
+      </button>
+      <span class="step-line" aria-hidden="true"></span>
+      <button type="button" class="step-btn" data-step="3">
+        <span class="step-num">3</span><span class="step-name">완성</span>
+      </button>
+    </nav>
 
-    <div class="card">
-      <h2 class="card-title">1. 오늘은 어떤 날인가요?</h2>
-      <div class="field-label" id="weatherLabel">날씨</div>
-      <div class="chip-row" id="weatherRow" role="group" aria-labelledby="weatherLabel"></div>
-      <div class="field-label" id="moodLabel">기분</div>
-      <div class="chip-row" id="moodRow" role="group" aria-labelledby="moodLabel"></div>
-    </div>
-
-    <div class="card mic-card">
-      <h2 class="card-title">2. 목소리로 이야기해요 <span class="card-sub">말로 그리는 마음 편지</span></h2>
-      <div class="mic-wrap">
-        <button type="button" class="mic-btn" id="micBtn" aria-pressed="false" aria-describedby="micStatus" aria-label="마이크 버튼">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg>
-        </button>
-        <div class="mic-label" id="micBtnLabel">눌러서 말하기</div>
-      </div>
-      <div class="mic-status-row">
-        <span class="status-dot" id="micDot" aria-hidden="true"></span>
-        <span id="micStatus" role="status" aria-live="polite">마이크 버튼을 누르고 오늘 이야기를 해 주세요</span>
-        <span class="listen-time" id="listenTime" hidden>00:00</span>
-      </div>
-      <div class="live-box" id="liveBox" hidden>
-        <div class="live-label"><span class="live-dot" aria-hidden="true"></span> 듣고 있어요… 편하게 말씀하세요</div>
-        <div class="live-text" id="liveTranscript" aria-hidden="true"><span id="liveFinal"></span><span id="liveInterim" class="interim"></span></div>
-      </div>
-      <div class="notice info" id="micNotice" hidden></div>
-      <div class="example-row">
-        <span class="example-label">말하기 힘들 땐 예시 이야기를 눌러 보세요 — 샘플 삽화까지 바로 채워져요</span>
-        <div class="chip-row" id="sampleRow"></div>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2 class="card-title">3. 글로 다듬기 <span class="card-sub">말한 그대로 적혀요. 직접 고쳐도 돼요</span></h2>
-      <label class="field-label" for="rawText">내가 한 이야기</label>
-      <textarea id="rawText" class="raw-input" rows="4" maxlength="4000" placeholder="마이크 버튼을 누르고 말하거나, 여기에 직접 써 보세요. 휴대폰 키보드의 마이크 버튼으로 말해도 좋아요."></textarea>
-      <button type="button" class="btn primary big" id="polishBtn">✨ 그림일기로 다듬기</button>
-      <div id="editFields" hidden>
-        <label class="field-label" for="titleInput">제목</label>
-        <input type="text" id="titleInput" class="title-input" maxlength="40" placeholder="제목을 써 보세요" autocomplete="off">
-        <label class="field-label" for="bodyInput">일기 내용</label>
-        <textarea id="bodyInput" class="body-input ruled" rows="6" maxlength="1500" placeholder="일기 내용이 여기에 나와요"></textarea>
-        <div class="body-meta" id="bodyMeta"></div>
-      </div>
-    </div>
-
-    <div class="card">
-      <h2 class="card-title">4. 그림 넣기 <span class="card-sub">내장 스케치 · 사진 첨부 · AI 그림</span></h2>
-      <div class="art-frame" id="artPreview"></div>
-      <div class="art-badge-row" id="artBadgeRow"></div>
-      <div class="field-label" id="styleLabel">그림 느낌</div>
-      <div class="chip-row" id="styleRow" role="group" aria-labelledby="styleLabel"></div>
-      <div class="art-actions">
-        <button type="button" class="btn ghost" id="photoBtn">📷 사진·그림 첨부</button>
-        <input type="file" id="photoInput" accept="image/*" hidden>
-        <button type="button" class="btn ghost" id="resketchBtn">🖌️ 다른 그림 보기</button>
-        <button type="button" class="btn ghost" id="removeArtBtn" hidden>🗑️ 그림 빼기</button>
-      </div>
-      <div class="ai-prompt-box" id="aiPromptBox">
-        <label class="field-label" for="aiCustomPrompt">🎨 그림에 꼭 넣고 싶은 장면 (선택)</label>
-        <textarea id="aiCustomPrompt" class="ai-prompt-input" rows="4" maxlength="600" placeholder="예: 창밖엔 눈이 펑펑 오고, 엄마가 빨간 떡볶이를 만들고 아이는 웃으며 기다리는 모습"></textarea>
-        <div class="ai-prompt-actions">
-          <button type="button" class="btn ghost prompt-mic-btn" id="promptMicBtn" aria-pressed="false" aria-label="그림에 넣을 장면 말로 입력">🎤 말로 입력</button>
-          <button type="button" class="btn ghost" id="aiPromptFromDiaryBtn">일기 내용 불러오기</button>
-          <button type="button" class="btn ghost" id="aiPromptClearBtn">지우기</button>
-          <span class="ai-prompt-count" id="aiPromptCount">0 / 600</span>
+    <!-- ---------- 1화면: 오늘 말하기 ---------- -->
+    <div class="step-panel active" id="stepPanel1" data-step-panel="1">
+      <div class="card step1-top">
+        <p class="hero-line">오늘 있었던 일을 <strong>목소리로</strong> 말해 보세요</p>
+        <p class="hero-date" id="todayLabel"></p>
+        <div class="qm-row">
+          <span class="qm-tag" id="weatherLabel">날씨</span>
+          <div class="qm-chips" id="weatherRow" role="group" aria-labelledby="weatherLabel"></div>
+          <span class="qm-gap" aria-hidden="true"></span>
+          <span class="qm-tag" id="moodLabel">기분</span>
+          <div class="qm-chips" id="moodRow" role="group" aria-labelledby="moodLabel"></div>
         </div>
-        <p class="ai-prompt-note" id="aiPromptNote">여기에 적은 장면은 AI 그림에 <strong>최우선으로 꼭</strong> 반영돼요. 비워 두면 일기 제목·내용·날씨·기분으로 자동으로 그려요. (한글로 편하게 적어도 돼요!)</p>
       </div>
-      <div class="art-actions ai-row">
-        <button type="button" class="btn ghost ai-btn" id="aiDrawBtn">🤖 AI 그림 그리기</button>
-        <span class="ai-hint" id="aiHint">말한 장면을 진짜 동화 그림으로 그려 드려요</span>
+
+      <div class="card mic-card step1-mic">
+        <div class="mic-wrap">
+          <button type="button" class="mic-btn" id="micBtn" aria-pressed="false" aria-describedby="micStatus" aria-label="마이크 버튼">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/></svg>
+          </button>
+          <div class="mic-label" id="micBtnLabel">눌러서 말하기</div>
+        </div>
+        <div class="mic-status-row">
+          <span class="status-dot" id="micDot" aria-hidden="true"></span>
+          <span id="micStatus" role="status" aria-live="polite">마이크 버튼을 누르고 오늘 이야기를 해 주세요</span>
+          <span class="listen-time" id="listenTime" hidden>00:00</span>
+        </div>
+        <div class="live-box" id="liveBox" hidden>
+          <div class="live-label"><span class="live-dot" aria-hidden="true"></span> 듣고 있어요… 편하게 말씀하세요</div>
+          <div class="live-text" id="liveTranscript" aria-hidden="true"><span id="liveFinal"></span><span id="liveInterim" class="interim"></span></div>
+        </div>
+        <div class="notice info" id="micNotice" hidden></div>
       </div>
-      <div class="notice info" id="aiStatus" hidden></div>
-      <p class="fine">내장 스케치·샘플 삽화·사진 첨부로도 멋진 그림일기 편지를 바로 만들 수 있어요.</p>
+
+      <div class="step1-bottom">
+        <div class="example-row">
+          <span class="example-label">말하기 힘들 땐 예시를 눌러 보세요 — 샘플 삽화까지 바로 채워져요</span>
+          <div class="chip-row sample-row" id="sampleRow"></div>
+        </div>
+        <button type="button" class="link-btn step1-link" id="toStep2Btn">글로 직접 적기 →</button>
+      </div>
     </div>
 
-    <div class="card preview-card" id="previewCard" hidden>
-      <h2 class="card-title">완성된 말 그림 편지</h2>
-      <div id="previewMount"></div>
-      <div class="action-stack">
-        <button type="button" class="btn kakao big" id="shareDraftBtn">💬 카톡용 그림 편지 보내기 (PNG)</button>
-        <button type="button" class="btn ghost big read-btn" id="readDraftBtn" aria-pressed="false">🔊 읽어 주기</button>
-        <button type="button" class="btn primary big" id="saveBtn">📖 내 일기장에 저장하기</button>
-        <div class="action-row">
-          <button type="button" class="btn ghost" id="shareDraftTextBtn">💌 글만 복사·보내기</button>
-          <button type="button" class="btn ghost" id="printDraftBtn">🖨️ 인쇄 / PDF</button>
+    <!-- ---------- 2화면: 그림 스타일 고르고 만들기 ---------- -->
+    <div class="step-panel" id="stepPanel2" data-step-panel="2" hidden>
+      <div class="card step2-card">
+        <div class="step2-label-row">
+          <label class="field-label" for="rawText">오늘 이야기</label>
+          <button type="button" class="btn ghost small continue-mic-btn" id="continueMicBtn" aria-pressed="false" aria-label="이어 말하기">🎤 이어 말하기</button>
         </div>
+        <textarea id="rawText" class="raw-input" rows="4" maxlength="4000" placeholder="여기에 오늘 이야기를 편하게 써 보세요. 말로 적은 내용을 바로 고칠 수 있어요."></textarea>
+        <div class="inline-status" id="micStatus2" role="status" aria-live="polite"></div>
+        <div class="notice info" id="micNotice2" hidden></div>
+      </div>
+
+      <div class="card step2-card">
+        <div class="field-label" id="styleLabel">그림 느낌</div>
+        <div class="chip-row style-row" id="styleRow" role="group" aria-labelledby="styleLabel"></div>
+
+        <div class="ai-prompt-box" id="aiPromptBox">
+          <label class="field-label" for="aiCustomPrompt">🎨 그림에 꼭 넣고 싶은 장면 (선택)</label>
+          <textarea id="aiCustomPrompt" class="ai-prompt-input" rows="3" maxlength="600" placeholder="예: 창밖엔 눈이 펑펑, 엄마가 떡볶이를 만들고 아이가 웃는 모습"></textarea>
+          <div class="ai-prompt-actions">
+            <button type="button" class="btn ghost prompt-mic-btn" id="promptMicBtn" aria-pressed="false" aria-label="그림에 넣을 장면 말로 입력">🎤 말로 입력</button>
+            <button type="button" class="btn ghost" id="aiPromptFromDiaryBtn">일기 내용 불러오기</button>
+            <button type="button" class="btn ghost" id="aiPromptClearBtn">지우기</button>
+            <span class="ai-prompt-count" id="aiPromptCount">0 / 600</span>
+          </div>
+          <p class="ai-prompt-note" id="aiPromptNote">여기에 적은 장면은 AI 그림에 <strong>최우선으로 꼭</strong> 반영돼요. 비워 두면 일기 제목·내용·날씨·기분으로 자동으로 그려요. (한글로 편하게 적어도 돼요!)</p>
+        </div>
+
+        <button type="button" class="btn primary big make-btn" id="polishBtn">✨ 그림일기 만들기</button>
+        <div class="secondary-row">
+          <button type="button" class="btn ghost" id="aiDrawBtn">🤖 AI 그림 그리기</button>
+          <button type="button" class="btn ghost" id="photoBtn">📷 사진 첨부</button>
+          <input type="file" id="photoInput" accept="image/*" hidden>
+        </div>
+        <div class="tertiary-row">
+          <button type="button" class="btn ghost small" id="resketchBtn">🖌️ 다른 그림 보기</button>
+          <button type="button" class="btn ghost small" id="removeArtBtn" hidden>🗑️ 그림 빼기</button>
+          <span class="ai-hint" id="aiHint">말한 장면을 진짜 동화 그림으로 그려 드려요</span>
+        </div>
+        <div class="notice info" id="aiStatus" hidden></div>
+        <p class="fine">내장 스케치·샘플 삽화·사진 첨부로도 멋진 그림일기 편지를 바로 만들 수 있어요.</p>
+      </div>
+
+      <!-- 기존 스크립트 호환용(화면에는 보이지 않음) -->
+      <div class="compat-hidden" hidden aria-hidden="true">
+        <div id="artPreview"></div>
+        <label for="titleInput">제목</label>
+        <input type="text" id="titleInput" maxlength="40" autocomplete="off">
+        <label for="bodyInput">일기 내용</label>
+        <textarea id="bodyInput" rows="6" maxlength="1500"></textarea>
+        <div id="bodyMeta"></div>
+        <div id="editFields" hidden></div>
+      </div>
+    </div>
+
+    <!-- ---------- 3화면: 완성! ---------- -->
+    <div class="step-panel" id="stepPanel3" data-step-panel="3" hidden>
+      <div class="card preview-card step3-card" id="previewCard" hidden>
+        <div id="previewMount"></div>
+      </div>
+      <div class="art-badge-row step3-badge" id="artBadgeRow"></div>
+      <div class="step3-actions">
+        <button type="button" class="btn kakao big" id="shareDraftBtn">💬 카톡으로 보내기</button>
+        <button type="button" class="btn primary big" id="saveBtn">💾 일기장 저장</button>
+      </div>
+      <button type="button" class="btn ghost big read-btn step3-read" id="readDraftBtn" aria-pressed="false">🔊 읽어 주기</button>
+      <div class="step3-links">
+        <button type="button" class="link-btn" id="changePhotoBtn">사진 바꾸기</button>
+        <span class="link-dot" aria-hidden="true">·</span>
+        <button type="button" class="link-btn" id="editAgainBtn">다시 고치기</button>
+        <span class="link-dot" aria-hidden="true">·</span>
+        <button type="button" class="link-btn" id="restartBtn">처음부터</button>
+        <span class="link-dot" aria-hidden="true">·</span>
+        <button type="button" class="link-btn" id="shareDraftTextBtn">글만 복사</button>
+        <span class="link-dot" aria-hidden="true">·</span>
+        <button type="button" class="link-btn" id="printDraftBtn">🖨️ 인쇄</button>
       </div>
     </div>
   </section>
@@ -1153,7 +1293,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
         <li>광고·추적·외부 채팅 없음. 사진은 이 기기에서만 줄여서 저장돼요.</li>
         <li>‘카톡용 그림 편지 보내기 (PNG)’는 그림 편지 한 장을 만들어 휴대폰 공유 창(카톡·문자 등)으로 보내요. 공유 창이 없으면 사진(PNG)으로 저장돼요.</li>
       </ul>
-      <p class="fine">말로 만드는 그림일기 · 말 그림 편지 v1.2</p>
+      <p class="fine">말로 만드는 그림일기 · 말 그림 편지 v2.0</p>
     </div>
   </section>
 </main>
@@ -1309,6 +1449,9 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     style: '크레파스',
     art: { type: 'sketch', seed: 1 },
     polished: false,
+    polishedRaw: '',
+    aiSig: null,
+    currentStep: 1,
     view: 'write',
     // speech
     wantListen: false,
@@ -1612,11 +1755,26 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   }
 
   var WEATHER_TEST = {
-    '맑음': /맑|화창|햇살|쨍|해가 (떴|났|반짝)|볕/,
+    '맑음': /맑|화창|햇살|쨍|해가 (떴|났|반짝)|해님|햇빛|볕/,
     '흐림': /흐리|흐렸|구름|먹구름/,
-    '비': /비가|비 왔|비 와|비 내리|비 오|소나기|장마|우산/,
-    '눈': /눈이|눈 왔|눈이 와|눈 오|함박눈|첫눈|눈사람|눈싸/
+    '비': /비가|비 왔|비 와|비 내리|비 내렸|비 오|소나기|장마|우산|빗물|빗방울/,
+    '눈': /눈이|눈 왔|눈이 와|눈 와|눈 오|함박눈|첫눈|눈사람|눈싸|하얀 ?눈|소복/
   };
+  /* v2.0: 사용자가 말하거나 적은 문장에서 날씨를 스스로 알아채 날씨 선택을 자동 보정한다 */
+  var WEATHER_DETECT = [
+    { id: '눈', re: /눈이|눈을|눈은|눈도|눈 왔|눈 와|눈 오|눈 내리|눈 내렸|함박눈|첫눈|눈사람|눈싸|하얀 ?눈|소복|(^|\s)눈(\s|[.,!?~]|$)/ },
+    { id: '비', re: /비가|비는|비를|비도|비 왔|비 와|비 오|비 내리|비 내렸|소나기|장마|우산|빗물|빗방울|(^|\s)비(\s|[.,!?~]|$)/ },
+    { id: '흐림', re: /흐림|흐려|흐리|흐렸|구름|먹구름/ },
+    { id: '맑음', re: /맑|화창|햇살|햇빛|쨍|볕|해님|햇님|(^|\s)해(가|는|님|를|도|쨍)?(\s|[.,!?~]|$)/ }
+  ];
+  function detectWeatherFromText(text) {
+    var t = String(text == null ? '' : text);
+    if (!t.trim()) return null;
+    for (var i = 0; i < WEATHER_DETECT.length; i++) {
+      if (WEATHER_DETECT[i].re.test(t)) return WEATHER_DETECT[i].id;
+    }
+    return null;
+  }
   var MOOD_TEST = {
     '신남': /신나|신났|재밌|재미있|즐거|즐겁|설레/,
     '행복': /행복|기뻤|기뻐|좋았|웃었|따뜻|포근|감사/,
@@ -1701,13 +1859,16 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     }
     if (!sentences.length) return null;
 
+    // v2.0: 본문에 날씨 표현이 있으면 그 날씨로 자동 보정하고, 모순되는 날씨 문장을 절대 붙이지 않는다
+    var detected = detectWeatherFromText(cleaned);
+    var effWeather = detected || weather;
     var all = sentences.join(' ');
     if (sentences.length <= 1) {
-      var wLine = WEATHER_LINE[weather];
+      var wLine = WEATHER_LINE[effWeather];
       var mLine = MOOD_LINE[mood];
-      var wRe = WEATHER_TEST[weather];
+      var wRe = WEATHER_TEST[effWeather];
       var mRe = MOOD_TEST[mood];
-      if (wLine && wRe && !wRe.test(all)) sentences.unshift(wLine);
+      if (wLine && wRe && !wRe.test(all) && !detected) sentences.unshift(wLine);
       if (mLine && mRe && !mRe.test(all)) sentences.push(mLine);
     }
 
@@ -1720,8 +1881,8 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     }
 
     var body = sentences.join('\n');
-    var title = makeTitle(cleaned, weather, mood);
-    return { title: title, body: body, sentences: sentences };
+    var title = makeTitle(cleaned, effWeather, mood);
+    return { title: title, body: body, sentences: sentences, weather: effWeather, weatherChanged: !!detected && detected !== weather };
   }
 
   /* ================================================================
@@ -2087,6 +2248,21 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   /* ================================================================
    * 5. 칩 · 선택 UI
    * ================================================================ */
+  /* v2.0: 본문에 날씨 표현이 보이면 날씨 선택을 자동으로 맞춰 준다 */
+  function syncWeatherFromText(text, opts) {
+    var detected = detectWeatherFromText(text);
+    if (detected && detected !== state.weather) {
+      state.weather = detected;
+      buildChips();
+      if (state.polished) renderPreview();
+      if (!(opts && opts.silent)) {
+        showToast('날씨를 ' + weatherEmoji(detected) + ' ' + detected + '(으)로 맞췄어요', 2400);
+      }
+      return true;
+    }
+    return false;
+  }
+
   function buildChips() {
     var wr = $('weatherRow');
     wr.innerHTML = '';
@@ -2096,7 +2272,9 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       var on = state.weather === w.id;
       b.className = 'chip' + (on ? ' active' : '');
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      b.innerHTML = '<span aria-hidden="true">' + w.emoji + '</span> ' + esc(w.id);
+      b.setAttribute('aria-label', '날씨 ' + w.id);
+      b.title = w.id;
+      b.innerHTML = '<span aria-hidden="true">' + w.emoji + '</span>';
       b.addEventListener('click', function () {
         state.weather = w.id;
         buildChips();
@@ -2114,7 +2292,9 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       var on = state.mood === m.id;
       b.className = 'chip' + (on ? ' active' : '');
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
-      b.innerHTML = '<span aria-hidden="true">' + m.emoji + '</span> ' + esc(m.id);
+      b.setAttribute('aria-label', '기분 ' + m.id);
+      b.title = m.id;
+      b.innerHTML = '<span aria-hidden="true">' + m.emoji + '</span>';
       b.addEventListener('click', function () {
         state.mood = m.id;
         buildChips();
@@ -2153,26 +2333,26 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       b.className = 'chip sample-chip';
       b.textContent = sp.label;
       b.addEventListener('click', function () {
-        // v1.1: 예시 버튼 한 번으로 제목·본문·날씨·기분·샘플 삽화가 모두 채워져 바로 미리보기·PNG 합성 가능
+        // v2.0: 예시 버튼 한 번으로 제목·본문·날씨·기분·샘플 삽화가 채워지고 3화면(완성)으로 바로 이동
+        if (state.wantListen) stopListening('sample');
+        if (promptSpeech.wantListen) stopPromptListening('switch');
         state.weather = sp.weather;
         state.mood = sp.mood;
         state.style = sp.style || state.style;
         state.art = { type: 'sample', key: sp.key };
+        state.aiSig = null;
         state.polished = true;
+        state.polishedRaw = sp.text;
         $('rawText').value = sp.text;
         $('titleInput').value = sp.title;
         $('bodyInput').value = sp.body;
         $('editFields').hidden = false;
-        $('previewCard').hidden = false;
         buildChips();
         updateBodyMeta();
         renderArtPreview();
         renderPreview();
-        showToast(sp.label + ' 샘플 삽화와 글이 채워졌어요. 바로 카톡 그림 편지로 보내 보세요!', 3000);
-        setTimeout(function () {
-          var card = $('previewCard');
-          if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }, 80);
+        setStep(3);
+        showToast(sp.label + ' 샘플이 채워졌어요. 바로 카톡으로 보내 보세요!', 3000);
       });
       row.appendChild(b);
     });
@@ -2285,9 +2465,11 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
         try {
           var dataUrl = drawToJpegDataUrl(img, 1000, 0.8);
           state.art = { type: 'photo', data: dataUrl, seed: state.art && state.art.seed };
+          state.aiSig = null;
           renderArtPreview();
           renderPreview();
           showToast('사진을 그림일기에 넣었어요! 📷');
+          if (state.currentStep === 2 && state.polished && $('bodyInput').value.trim()) setStep(3);
         } catch (e) {
           showToast('사진을 줄이지 못했어요. 다른 사진으로 해 보세요');
         }
@@ -2491,9 +2673,52 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   function setAiLoading(on) {
     state.aiBusy = on;
     var btn = $('aiDrawBtn');
-    btn.disabled = on;
-    btn.classList.toggle('busy', on);
-    btn.textContent = on ? '🎨 그림 그리는 중… (10~30초)' : '🤖 AI 그림 그리기';
+    if (btn) {
+      btn.disabled = on;
+      btn.classList.toggle('busy', on);
+      btn.textContent = on ? '🎨 그림 그리는 중…' : '🤖 AI 그림 그리기';
+    }
+    var makeBtn = $('polishBtn');
+    if (makeBtn) {
+      makeBtn.disabled = on;
+      makeBtn.classList.toggle('busy', on);
+      makeBtn.textContent = on ? '🎨 그림 그리는 중… (10~30초)' : '✨ 그림일기 만들기';
+    }
+  }
+
+  function aiCurrentSignature() {
+    return (($('rawText').value || '').trim()) + '|' + state.style;
+  }
+
+  function doAiDraw(opts) {
+    opts = opts || {};
+    var d = (state.polished && $('bodyInput').value.trim()) ? draftDiary() : null;
+    if (!d) return;
+    var customPrompt = normalizeAiCustomPrompt($('aiCustomPrompt') ? $('aiCustomPrompt').value : '');
+    setAiStatus('', '');
+    setAiLoading(true);
+    setAiStatus('info', '🎨 AI가 그림을 그리는 중이에요… 보통 10~30초 걸려요.' + (customPrompt ? '<br><small>적어 주신 장면을 최우선으로 반영해서 그려요.</small>' : ''));
+    requestAiImage(d, customPrompt).then(function (result) {
+      state.art = { type: 'ai', data: result.data, model: result.model };
+      state.aiSig = aiCurrentSignature();
+      renderArtPreview();
+      renderPreview();
+      setAiStatus('ok', '🤖 AI 그림이 완성됐어요! 마음에 안 들면 2화면에서 다시 눌러 새로 그릴 수 있어요.');
+      showToast('AI 그림 완성! 🎨');
+      if (opts.goStep3) setStep(3);
+    }).catch(function (err) {
+      setAiStatus('warn', '⚠️ ' + esc(err && err.message ? err.message : 'AI 그림을 만들지 못했어요'));
+      if (opts.fromMake) {
+        // v2.0: ‘그림일기 만들기’ 중 AI 그림이 실패하면 내장 스케치로 완성해 3화면으로 넘어간다
+        state.art = { type: 'sketch', seed: randomSeed() };
+        renderArtPreview();
+        renderPreview();
+        showToast('AI 그림을 만들지 못해 내장 스케치로 완성했어요', 3200);
+        setStep(3);
+      }
+    }).then(function () {
+      setAiLoading(false);
+    });
   }
 
   function onAiDraw() {
@@ -2506,36 +2731,19 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       }
       return;
     }
-    var d;
-    if (state.polished && $('bodyInput').value.trim()) {
-      d = draftDiary();
-    } else {
-      var raw = $('rawText').value.trim();
-      if (!raw) { showToast('먼저 목소리로 말하거나 이야기를 써 주세요'); $('rawText').focus(); return; }
-      var p = polishDiary(raw, state.weather, state.mood);
-      d = {
-        weather: state.weather,
-        mood: state.mood,
-        style: state.style,
-        title: p ? p.title : '오늘의 그림일기',
-        body: p ? p.body.replace(/\n/g, ' ') : raw
-      };
+    var raw = ($('rawText').value || '').trim();
+    if (!raw && !(state.polished && $('bodyInput').value.trim())) {
+      showToast('먼저 목소리로 말하거나 이야기를 써 주세요');
+      setStep(2);
+      $('rawText').focus();
+      return;
     }
-    var customPrompt = normalizeAiCustomPrompt($('aiCustomPrompt') ? $('aiCustomPrompt').value : '');
-    setAiStatus('', '');
-    setAiLoading(true);
-    setAiStatus('info', '🎨 AI가 그림을 그리는 중이에요… 보통 10~30초 걸려요.' + (customPrompt ? '<br><small>적어 주신 장면을 최우선으로 반영해서 그려요.</small>' : ''));
-    requestAiImage(d, customPrompt).then(function (result) {
-      state.art = { type: 'ai', data: result.data, model: result.model };
-      renderArtPreview();
-      renderPreview();
-      setAiStatus('ok', '🤖 AI 그림이 완성됐어요! 마음에 안 들면 다시 눌러 새로 그릴 수 있어요.');
-      showToast('AI 그림 완성! 🎨');
-    }).catch(function (err) {
-      setAiStatus('warn', '⚠️ ' + esc(err && err.message ? err.message : 'AI 그림을 만들지 못했어요'));
-    }).then(function () {
-      setAiLoading(false);
-    });
+    if (raw) syncWeatherFromText(raw, { silent: true });
+    if (raw && !ensurePolished()) {
+      showToast('이야기를 알아들을 수 없었어요. 다시 말하거나 써 주세요');
+      return;
+    }
+    doAiDraw({ goStep3: true });
   }
 
   /* ================================================================
@@ -2583,7 +2791,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
 
   function renderPreview() {
     var card = $('previewCard');
-    if (!state.polished) { card.hidden = true; return; }
+    if (!state.polished || !$('bodyInput').value.trim()) { card.hidden = true; return; }
     card.hidden = false;
     $('previewMount').innerHTML = renderDiaryPageHtml(draftDiary());
   }
@@ -2596,37 +2804,61 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     $('editFields').hidden = true;
     $('previewCard').hidden = true;
     state.polished = false;
+    state.polishedRaw = '';
+    state.aiSig = null;
     state.art = { type: 'sketch', seed: randomSeed() };
     updateBodyMeta();
   }
 
-  function onPolish() {
-    var raw = $('rawText').value.trim();
-    if (!raw) {
-      showToast('먼저 마이크로 말하거나 이야기를 써 주세요');
-      $('rawText').focus();
-      return;
-    }
+  function ensurePolished() {
+    var raw = ($('rawText').value || '').trim();
+    if (!raw) return false;
+    if (state.polished && state.polishedRaw === raw && $('bodyInput').value.trim()) return true;
     var p = polishDiary(raw, state.weather, state.mood);
-    if (!p) {
-      showToast('이야기를 알아들을 수 없었어요. 다시 말하거나 써 주세요');
-      return;
+    if (!p) return false;
+    if (p.weather && p.weather !== state.weather) {
+      state.weather = p.weather;
+      buildChips();
     }
     $('titleInput').value = p.title;
     $('bodyInput').value = p.body;
     $('editFields').hidden = false;
     state.polished = true;
+    state.polishedRaw = raw;
     updateBodyMeta();
     renderPreview();
-    showToast('그림일기로 다듬었어요! 제목과 내용을 고쳐도 돼요');
-    setTimeout(function () {
-      var card = $('previewCard');
-      if (card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }, 80);
+    return true;
+  }
+
+  /* v2.0: ‘✨ 그림일기 만들기’ — 글 다듬기 + 선택한 그림 느낌(또는 AI 그림) 적용 후 3화면(완성)으로 이동 */
+  function onPolish() {
+    if (state.aiBusy) { showToast('그림을 그리고 있어요. 잠시만 기다려 주세요'); return; }
+    var raw = ($('rawText').value || '').trim();
+    if (!raw) {
+      showToast('먼저 마이크로 말하거나 이야기를 써 주세요');
+      setStep(2);
+      $('rawText').focus();
+      return;
+    }
+    syncWeatherFromText(raw, { silent: true });
+    if (!ensurePolished()) {
+      showToast('이야기를 알아들을 수 없었어요. 다시 말하거나 써 주세요');
+      return;
+    }
+    var sig = aiCurrentSignature();
+    var art = state.art || { type: 'sketch' };
+    if (state.settings.apiKey && (art.type === 'sketch' || (art.type === 'ai' && state.aiSig && state.aiSig !== sig))) {
+      doAiDraw({ goStep3: true, fromMake: true });
+      return;
+    }
+    renderArtPreview();
+    renderPreview();
+    setStep(3);
+    showToast('그림일기 편지가 완성됐어요! 💌', 2400);
   }
 
   function saveDraft() {
-    if (!state.polished) { showToast('먼저 ‘그림일기로 다듬기’를 눌러 주세요'); return; }
+    if (!state.polished || !$('bodyInput').value.trim()) { showToast('먼저 ‘그림일기 만들기’를 눌러 주세요'); return; }
     var title = ($('titleInput').value || '').trim() || '제목 없는 그림일기';
     var body = ($('bodyInput').value || '').trim();
     if (!body) { showToast('일기 내용을 넣어 주세요'); $('bodyInput').focus(); return; }
@@ -2646,6 +2878,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     showToast('내 일기장에 저장했어요! 📖');
     resetDraft();
     renderArtPreview();
+    setStep(1);
     switchView('book');
   }
 
@@ -3378,15 +3611,24 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   /* ================================================================
    * 12. 음성 인식 (Web Speech API + 마이크 권한 확인)
    * ================================================================ */
-  function setStatus(text) { $('micStatus').textContent = text; }
+  function setStatus(text) {
+    $('micStatus').textContent = text;
+    var s2 = $('micStatus2');
+    if (s2) s2.textContent = (state.wantListen && state.currentStep === 2) ? text : '';
+  }
 
   function showMicNotice(kind, html) {
-    var el = $('micNotice');
-    el.className = 'notice ' + (kind || 'info');
-    el.innerHTML = html;
-    el.hidden = false;
+    ['micNotice', 'micNotice2'].forEach(function (id) {
+      var el = $(id);
+      if (!el) return;
+      el.className = 'notice ' + (kind || 'info');
+      el.innerHTML = html;
+      el.hidden = false;
+    });
   }
-  function hideMicNotice() { $('micNotice').hidden = true; }
+  function hideMicNotice() {
+    ['micNotice', 'micNotice2'].forEach(function (id) { var el = $(id); if (el) el.hidden = true; });
+  }
 
   function initSpeechNotice() {
     var btn = $('micBtn');
@@ -3397,7 +3639,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       showMicNotice('warn',
         '<strong>이 브라우저에서는 음성 인식을 쓸 수 없어요.</strong><br>' +
         'Chrome · 삼성 인터넷 · Edge 최신 버전에서 열면 마이크 버튼으로 말할 수 있어요.<br>' +
-        '지금도 아래 <strong>‘내가 한 이야기’ 입력칸</strong>에 직접 쓰거나, 휴대폰 키보드의 🎤 마이크 버튼으로 말해서 쓸 수 있어요.');
+        '지금도 아래 <strong>‘오늘 이야기’ 입력칸</strong>에 직접 쓰거나, 휴대폰 키보드의 🎤 마이크 버튼으로 말해서 쓸 수 있어요.');
       return;
     }
     if (!window.isSecureContext) {
@@ -3409,7 +3651,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       showMicNotice('info',
         '<strong>지금은 내 파일(주소가 file://)로 열었어요.</strong><br>' +
         'HTTPS 환경(https:// 주소) 또는 PC의 localhost, Chrome·삼성 인터넷에서 열면 마이크가 켜져요.<br>' +
-        '안드로이드는 <strong>https://</strong> 주소를 <strong>Chrome·삼성 인터넷</strong>에서 열면 마이크가 잘 열려요. 안 되면 아래 <strong>‘내가 한 이야기’ 입력칸</strong>에 직접 쓰거나 휴대폰 키보드 🎤 버튼으로 말해서 써도 돼요.');
+        '안드로이드는 <strong>https://</strong> 주소를 <strong>Chrome·삼성 인터넷</strong>에서 열면 마이크가 잘 열려요. 안 되면 아래 <strong>‘오늘 이야기’ 입력칸</strong>에 직접 쓰거나 휴대폰 키보드 🎤 버튼으로 말해서 써도 돼요.');
     }
   }
 
@@ -3437,6 +3679,14 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     } else {
       $('listenTime').hidden = true;
     }
+    var cb = $('continueMicBtn');
+    if (cb) {
+      cb.classList.toggle('listening', on);
+      cb.setAttribute('aria-pressed', on ? 'true' : 'false');
+      cb.textContent = on ? '⏹ 듣기 멈추기' : '🎤 이어 말하기';
+    }
+    var s2 = $('micStatus2');
+    if (s2 && !on) s2.textContent = '';
   }
 
   function updateLiveDisplay() {
@@ -3484,7 +3734,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
         '• 주소창 왼쪽 자물쇠(또는 사이트 설정) → <strong>마이크 → 허용</strong>으로 바꾼 뒤 다시 눌러 주세요.<br>' +
         '• 카카오톡·네이버 같은 <strong>인앱 브라우저</strong>라면 <strong>Chrome·삼성 인터넷</strong>에서 열어 주세요.<br>' +
         '• <strong>https://</strong> 주소나 PC의 <strong>localhost</strong>에서 열면 마이크가 잘 열려요.<br>' +
-        '지금도 아래 <strong>‘내가 한 이야기’ 입력칸</strong>에 직접 쓰거나 휴대폰 키보드 🎤로 말할 수 있어요.';
+        '지금도 아래 <strong>‘오늘 이야기’ 입력칸</strong>에 직접 쓰거나 휴대폰 키보드 🎤로 말할 수 있어요.';
     } else if (code === 'network') {
       html = '<strong>인터넷에 연결되어 있지 않거나 음성 인식 서버에 닿지 못했어요.</strong><br>' +
         'Wi-Fi·모바일 데이터를 확인한 뒤 다시 눌러 주세요. (음성 → 글 변환은 인터넷이 필요해요. 인터넷이 없어도 글로 다듬기와 내장 스케치는 돼요.)<br>' +
@@ -3672,16 +3922,28 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     if (reason === 'error') {
       // 상태 문구는 호출한 쪽에서 설정
     } else if (reason === 'switch') {
-      setStatus('마이크를 그림 장면 입력칸으로 옮겼어요. 그쪽에 말해 주세요');
+      setStatus('마이크를 다른 입력칸으로 옮겼어요');
     } else if (reason === 'auto') {
       setStatus('2분이 지나서 자동으로 멈췄어요. 이어서 말하려면 다시 눌러 주세요');
       if (finalText) showToast('이야기를 글로 적었어요 ✏️');
     } else if (wasWanted) {
       if (finalText) {
-        setStatus('다 들었어요! ✏️ 아래에서 ‘그림일기로 다듬기’를 눌러 보세요');
+        setStatus('다 들었어요! ✏️ ‘✨ 그림일기 만들기’를 눌러 보세요');
         showToast('이야기를 글로 적었어요 ✏️');
       } else {
         setStatus('녹음을 멈췄어요. 다시 눌러 말해 보세요');
+      }
+    }
+    // v2.0: 인식이 끝났을 때 글이 있으면 날씨를 자동 보정하고, 1화면이면 2화면(만들기)으로 자동 이동
+    if (finalText && (reason === 'user' || reason === 'auto') && state.view === 'write' && state.currentStep === 1) {
+      syncWeatherFromText(finalText, { silent: true });
+      setStep(2);
+      showToast('이야기를 글로 적었어요. 이제 그림을 골라 만들어 보세요!', 2800);
+    } else if (finalText) {
+      syncWeatherFromText(finalText, { silent: true });
+      if (state.polished && state.polishedRaw !== finalText) {
+        state.polished = false;
+        $('previewCard').hidden = true;
       }
     }
   }
@@ -3691,6 +3953,11 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       state.baseText = $('rawText').value;
       state.sessionFinal = '';
       state.interim = '';
+    }
+    var raw = ($('rawText').value || '').trim();
+    if (state.polished && raw !== state.polishedRaw) {
+      state.polished = false;
+      $('previewCard').hidden = true;
     }
   }
 
@@ -4103,6 +4370,52 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   /* ================================================================
    * 13. 화면 전환 · 이벤트 연결
    * ================================================================ */
+  /* v2.0: 딱 3화면(1 말하기 · 2 만들기 · 3 완성) 전환 */
+  function setStep(n, opts) {
+    opts = opts || {};
+    n = (n === 2 || n === 3) ? n : 1;
+    state.currentStep = n;
+    [1, 2, 3].forEach(function (k) {
+      var panel = $('stepPanel' + k);
+      if (!panel) return;
+      var on = k === n;
+      panel.hidden = !on;
+      panel.classList.toggle('active', on);
+    });
+    var btns = document.querySelectorAll('#stepNav .step-btn');
+    for (var i = 0; i < btns.length; i++) {
+      var bn = parseInt(btns[i].getAttribute('data-step'), 10);
+      btns[i].classList.toggle('active', bn === n);
+      btns[i].classList.toggle('done', bn < n);
+      if (bn === n) btns[i].setAttribute('aria-current', 'step');
+      else btns[i].removeAttribute('aria-current');
+    }
+    if (n === 3) { renderArtPreview(); renderPreview(); }
+    if (n === 2) {
+      var raw = ($('rawText').value || '').trim();
+      if (raw) syncWeatherFromText(raw, { silent: true });
+    }
+    if (!opts.noScroll) {
+      try { window.scrollTo(0, 0); } catch (e) {}
+    }
+  }
+
+  function goStep(n) {
+    if (n !== 1 && state.wantListen) stopListening('switch');
+    if (n === 3) {
+      var hasDraft = state.polished && $('bodyInput').value.trim();
+      if (!hasDraft) {
+        var raw = ($('rawText').value || '').trim();
+        if (raw) { onPolish(); return; }
+        showToast('먼저 오늘 이야기를 말하거나 예시를 골라 주세요');
+        setStep(1);
+        return;
+      }
+    }
+    if (n === 2 && promptSpeech.wantListen) stopPromptListening('user');
+    setStep(n);
+  }
+
   function switchView(name) {
     if (state.reading) stopReading();
     if (promptSpeech.wantListen) stopPromptListening('user');
@@ -4123,7 +4436,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     try { window.scrollTo(0, 0); } catch (e) {}
     if (name === 'book') renderBook();
     if (name === 'settings') renderSettings();
-    if (name === 'write') { renderArtPreview(); renderPreview(); }
+    if (name === 'write') { renderArtPreview(); renderPreview(); setStep(state.currentStep || 1, { noScroll: true }); }
   }
 
   function bindEvents() {
@@ -4132,7 +4445,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     for (var i = 0; i < tabs.length; i++) {
       tabs[i].addEventListener('click', function () {
         if (state.wantListen || state.speechFatal) {
-          if (state.wantListen) stopListening('user');
+          if (state.wantListen) stopListening('tab');
         }
         if (promptSpeech.wantListen) stopPromptListening('user');
         switchView(this.dataset.view);
@@ -4144,6 +4457,33 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       if (state.wantListen) stopListening('user');
       else startListening();
     });
+    $('continueMicBtn').addEventListener('click', function () {
+      if (state.wantListen) stopListening('user');
+      else startListening();
+    });
+
+    // v2.0: 3단계 이동 · 보조 링크
+    $('stepNav').addEventListener('click', function (e) {
+      var b = e.target && e.target.closest ? e.target.closest('.step-btn') : null;
+      if (!b) return;
+      goStep(parseInt(b.getAttribute('data-step'), 10));
+    });
+    $('toStep2Btn').addEventListener('click', function () {
+      goStep(2);
+      try { $('rawText').focus(); } catch (err) {}
+    });
+    $('editAgainBtn').addEventListener('click', function () {
+      if (state.wantListen) stopListening('switch');
+      setStep(2);
+    });
+    $('restartBtn').addEventListener('click', function () {
+      if (state.wantListen) stopListening('sample');
+      resetDraft();
+      renderArtPreview();
+      setStep(1);
+      showToast('처음부터 새로 써 볼게요', 2000);
+    });
+    $('changePhotoBtn').addEventListener('click', function () { $('photoInput').click(); });
     // 그림 장면 입력칸의 ‘🎤 말로 입력’ 마이크
     $('promptMicBtn').addEventListener('click', function () {
       if (promptSpeech.wantListen) stopPromptListening('user');
@@ -4153,6 +4493,9 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     // 글 다듬기 · 글자 수
     $('polishBtn').addEventListener('click', onPolish);
     $('rawText').addEventListener('input', onRawInput);
+    $('rawText').addEventListener('change', function () {
+      syncWeatherFromText(this.value, { silent: false });
+    });
     $('titleInput').addEventListener('input', function () { renderPreview(); });
     $('bodyInput').addEventListener('input', function () { updateBodyMeta(); renderPreview(); });
 
@@ -4406,6 +4749,10 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   window.__VPD__ = {
     state: state,
     polishDiary: polishDiary,
+    detectWeatherFromText: detectWeatherFromText,
+    syncWeatherFromText: syncWeatherFromText,
+    setStep: setStep,
+    goStep: goStep,
     makeTitle: makeTitle,
     splitSentences: splitSentences,
     cleanSpoken: cleanSpoken,
