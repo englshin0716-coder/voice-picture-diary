@@ -1809,7 +1809,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
         <li>‘카톡용 그림 편지 보내기 (PNG)’는 그림 편지 한 장을 만들어 휴대폰 공유 창(카톡·문자 등)으로 보내요. 공유 창이 없으면 사진(PNG)으로 저장돼요.</li>
         <li>제목·버튼 글씨는 <strong>학교안심 그림일기</strong> 글꼴(한국교육학술정보원 KERIS, SIL Open Font License 1.1)을 써요. 상업적 이용·웹 탑재가 허용된 무료 글꼴이에요.</li>
       </ul>
-      <p class="fine">톡톡 그림일기 v2.4.4</p>
+      <p class="fine">톡톡 그림일기 v2.5</p>
     </div>
   </section>
 </main>
@@ -1933,17 +1933,22 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     '우리 글솜씨 반짝반짝 최고예요!',
     '오늘 이야기가 참 예뻐요!'
   ];
-  var STORAGE_KEY = 'vpd_web_diaries_v1';
+  var STORAGE_KEY = 'vpd_web_diaries_v1'; /* v1.0~v2.4 localStorage 일기 키 — v2.5에서 IndexedDB로 자동 이전, 막힌 환경의 폴백으로도 유지 */
   var SETTINGS_KEY = 'vpd_web_settings_v1';
   var DEFAULT_AI_MODEL = 'gpt-image-2.6-flare';
   var AI_MODELS = ['gpt-image-2.6-flare', 'gpt-image-2.6-sunburst', 'gpt-image-2.5-flare', 'gpt-image-2.5-sunburst'];
   function normalizeAiModel(m) { return AI_MODELS.indexOf(m) >= 0 ? m : DEFAULT_AI_MODEL; }
   var SEED_HIDDEN_KEY = 'vpd_web_seed_hidden_v1';
   /* v2.4.4: 안드로이드 갤러리·카메라 복귀/새로고침에도 쓰던 글·사진을 잃지 않게 하는 임시 초안 키 */
-  var DRAFT_KEY = 'vpd_web_draft_v1'; /* sessionStorage(사진 포함 본사본) + localStorage(백업) 같은 이름 */
-  /* v2.4.4: 저장 용량 최적화 — 첨부 사진·AI 그림 모두 긴 변 860px · 품질 0.72 (약 70~130KB) */
-  var PHOTO_MAX_SIDE = 860;
-  var PHOTO_QUALITY = 0.72;
+  var DRAFT_KEY = 'vpd_web_draft_v1'; /* v2.5: IndexedDB 'draft'가 본사본, sessionStorage/localStorage는 동기 백업 */
+  /* v2.5: IndexedDB 대용량 저장소 — DB toktok_diary_db_v1 · object store kv (키: diaries, draft) */
+  var IDB_DB_NAME = 'toktok_diary_db_v1';
+  var IDB_DB_VERSION = 1;
+  var IDB_STORE_NAME = 'kv';
+  var IDB_OPEN_TIMEOUT = 2500;
+  /* v2.5: IndexedDB라 용량이 넉넉해져 사진·AI 그림 화질을 다시 쨍하게 (긴 변 1000px · 품질 0.80) */
+  var PHOTO_MAX_SIDE = 1000;
+  var PHOTO_QUALITY = 0.80;
   var DRAFT_SAVE_DELAY = 260;
   var APP_NAME = '톡톡 그림일기';
   var MAX_IMPORT_BYTES = 30 * 1024 * 1024;
@@ -2158,22 +2163,155 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     };
   }
 
+  function normalizeDiaryArray(arr) {
+    if (!Array.isArray(arr)) return null;
+    var out = [];
+    for (var i = 0; i < arr.length; i++) {
+      var d = normalizeDiary(arr[i]);
+      if (d) out.push(d);
+    }
+    out.sort(function (a, b) { return b.ts - a.ts; });
+    return out;
+  }
+
+  /* 기존 localStorage(vpd_web_diaries_v1) 읽기 — v2.5에서 IndexedDB가 비면 이 값을 자동 이전하고,
+     IndexedDB가 막힌 극단적 환경에서는 그대로 폴백 저장소로 쓴다 */
   function loadDiaries() {
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return [];
-      var arr = JSON.parse(raw);
-      if (!Array.isArray(arr)) return [];
-      var out = [];
-      for (var i = 0; i < arr.length; i++) {
-        var d = normalizeDiary(arr[i]);
-        if (d) out.push(d);
-      }
-      out.sort(function (a, b) { return b.ts - a.ts; });
-      return out;
+      return normalizeDiaryArray(JSON.parse(raw)) || [];
     } catch (e) {
       return [];
     }
+  }
+
+  /* ================================================================
+   * 2-0. IndexedDB 대용량 저장소 (v2.5)
+   *   DB: toktok_diary_db_v1 · object store: kv
+   *   키 'diaries' = 일기 배열, 키 'draft' = 임시 드래프트(사진 포함)
+   *   설정(vpd_web_settings_v1)·숨긴 샘플(vpd_web_seed_hidden_v1)은 지금처럼 localStorage에 둔다.
+   *   IndexedDB가 막힌 아주 드문 환경(시크릿 모드 등)에서는 기존 localStorage로 자동 폴백한다.
+   * ================================================================ */
+  var storageMode = 'local'; /* 'idb' | 'local' */
+  var idbConn = null;
+
+  function idbOpen() {
+    return new Promise(function (resolve) {
+      if (!window.indexedDB) { resolve(null); return; }
+      var settled = false;
+      var timer = setTimeout(function () {
+        if (settled) return;
+        settled = true;
+        resolve(null);
+      }, IDB_OPEN_TIMEOUT);
+      function finish(db) {
+        if (settled) { try { if (db && db.close) db.close(); } catch (e) {} return; }
+        settled = true;
+        clearTimeout(timer);
+        resolve(db);
+      }
+      var req;
+      try { req = window.indexedDB.open(IDB_DB_NAME, IDB_DB_VERSION); }
+      catch (e) { finish(null); return; }
+      req.onupgradeneeded = function () {
+        try {
+          var db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE_NAME)) db.createObjectStore(IDB_STORE_NAME);
+        } catch (e2) {}
+      };
+      req.onsuccess = function () {
+        var db = req.result;
+        try {
+          db.onversionchange = function () {
+            try { db.close(); } catch (e3) {}
+            if (idbConn === db) { idbConn = null; storageMode = 'local'; }
+          };
+        } catch (e4) {}
+        finish(db);
+      };
+      req.onerror = function () { finish(null); };
+      req.onblocked = function () { finish(null); };
+    });
+  }
+
+  function idbGet(key) {
+    return new Promise(function (resolve, reject) {
+      if (!idbConn) { reject(new Error('IndexedDB가 열려 있지 않아요')); return; }
+      try {
+        var tx = idbConn.transaction(IDB_STORE_NAME, 'readonly');
+        var req = tx.objectStore(IDB_STORE_NAME).get(key);
+        req.onsuccess = function () { resolve(req.result); };
+        req.onerror = function () { reject(req.error || new Error('IndexedDB 읽기 실패')); };
+      } catch (e) { reject(e); }
+    });
+  }
+
+  function idbPut(key, value) {
+    return new Promise(function (resolve, reject) {
+      if (!idbConn) { reject(new Error('IndexedDB가 열려 있지 않아요')); return; }
+      try {
+        var tx = idbConn.transaction(IDB_STORE_NAME, 'readwrite');
+        tx.objectStore(IDB_STORE_NAME).put(value, key);
+        tx.oncomplete = function () { resolve(true); };
+        tx.onerror = function () { reject(tx.error || new Error('IndexedDB 저장 실패')); };
+        tx.onabort = function () { reject(tx.error || new Error('IndexedDB 저장 중단')); };
+      } catch (e) { reject(e); }
+    });
+  }
+
+  function idbDelete(key) {
+    return new Promise(function (resolve, reject) {
+      if (!idbConn) { reject(new Error('IndexedDB가 열려 있지 않아요')); return; }
+      try {
+        var tx = idbConn.transaction(IDB_STORE_NAME, 'readwrite');
+        tx.objectStore(IDB_STORE_NAME).delete(key);
+        tx.oncomplete = function () { resolve(true); };
+        tx.onerror = function () { reject(tx.error || new Error('IndexedDB 삭제 실패')); };
+      } catch (e) { reject(e); }
+    });
+  }
+
+  /* v2.5: 시작할 때 저장소를 준비한다.
+     - IndexedDB가 열리면 그곳의 일기·초안을 돌려준다.
+     - IndexedDB가 비어 있고 localStorage(vpd_web_diaries_v1)에 일기가 있으면 자동으로 복사한다.
+     - IndexedDB가 막힌 환경이면 localStorage의 일기를 그대로 돌려준다. */
+  function bootStorage() {
+    function localFallback() {
+      try { if (idbConn) idbConn.close(); } catch (e) {}
+      idbConn = null;
+      storageMode = 'local';
+      return { mode: 'local', diaries: loadDiaries(), draft: null };
+    }
+    return idbOpen().then(function (db) {
+      if (!db) {
+        storageMode = 'local';
+        idbConn = null;
+        return { mode: 'local', diaries: loadDiaries(), draft: null };
+      }
+      idbConn = db;
+      storageMode = 'idb';
+      var storedDiaries, storedDraft;
+      return idbGet('diaries').then(function (v) { storedDiaries = v; }, function () { storedDiaries = undefined; })
+        .then(function () {
+          return idbGet('draft').then(function (v) { storedDraft = v; }, function () { storedDraft = undefined; });
+        })
+        .then(function () {
+          var list = null;
+          if (Array.isArray(storedDiaries)) {
+            list = normalizeDiaryArray(storedDiaries) || [];
+          } else {
+            var legacy = loadDiaries();
+            list = legacy;
+            if (legacy.length) {
+              /* 기존 localStorage 일기를 IndexedDB로 100% 자동 이전 (원본은 폴백용으로 그대로 둔다) */
+              idbPut('diaries', legacy).catch(function () {});
+            }
+          }
+          var draft = isValidDraftObj(storedDraft) ? storedDraft : null;
+          return { mode: 'idb', diaries: list, draft: draft };
+        });
+    }).catch(localFallback);
   }
 
   /* v1.1: 기본 샘플 시드 — localStorage를 덮어쓰지 않고, 지운 시드 id만 SEED_HIDDEN_KEY에 기록 */
@@ -2222,20 +2360,30 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     return out;
   }
 
+  /* v2.5: IndexedDB(대용량)에 일기 배열 전체를 저장한다. 실패하면 false를 돌려준다(Promise<boolean>) */
   function persistDiaries(opts) {
+    if (storageMode === 'idb' && idbConn) {
+      var snapshot = state.diaries;
+      return idbPut('diaries', snapshot).then(function () { return true; }, function () {
+        if (!(opts && opts.silent)) {
+          showToast('일기장을 저장하지 못했어요. 저장 공간을 확인해 주세요', 4200);
+        }
+        return false;
+      });
+    }
     if (!state.storageOK) {
       showToast('이 브라우저에서는 저장이 제한돼 있어요(시크릿 모드 등). 창을 닫으면 사라질 수 있어요', 3200);
-      return true;
+      return Promise.resolve(true);
     }
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state.diaries));
-      return true;
+      return Promise.resolve(true);
     } catch (e) {
       /* v2.4.4: QuotaExceededError — 조용히 넘기지 않고 한국어로 분명히 알린다. saveDraft는 이 실패를 받아 자동 압축 재시도를 한다 */
       if (!(opts && opts.silent)) {
         showToast('저장 공간이 가득 찼어요. ‘설정·저장’에서 백업을 받거나 오래된 사진 일기를 지워 주세요', 4200);
       }
-      return false;
+      return Promise.resolve(false);
     }
   }
 
@@ -2248,39 +2396,45 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   }
 
   function tryPersistDiariesSilently() {
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.diaries)); return true; }
-    catch (e) { return false; }
+    if (storageMode === 'idb' && idbConn) {
+      return idbPut('diaries', state.diaries).then(function () { return true; }, function () { return false; });
+    }
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.diaries)); return Promise.resolve(true); }
+    catch (e) { return Promise.resolve(false); }
   }
 
   function rescueDiariesQuota() {
-    /* 임시 초안의 localStorage 사본을 잠시 비워 공간을 조금 확보한다 (sessionStorage 사본은 그대로) */
+    /* 임시 초안의 localStorage 사본을 잠시 비워 공간을 조금 확보한다 (IndexedDB·sessionStorage 사본은 그대로) */
     try { localStorage.removeItem(DRAFT_KEY); } catch (e0) {}
-    if (tryPersistDiariesSilently()) return Promise.resolve(true);
-    var targets = [];
-    state.diaries.forEach(function (d) {
-      var a = d && d.art;
-      if (a && (a.type === 'photo' || a.type === 'ai') && typeof a.data === 'string' && a.data.length > 20000) targets.push(d);
-    });
-    targets.sort(function (a, b) { return a.ts - b.ts; }); /* 오래된 일기부터 */
-    var levels = [{ max: 640, q: 0.56 }, { max: 480, q: 0.46 }];
-    var chain = Promise.resolve(false);
-    levels.forEach(function (lv) {
-      chain = chain.then(function (ok) {
-        if (ok) return true;
-        var idx = 0;
-        function nextOne() {
-          if (idx >= targets.length) return Promise.resolve(false);
-          var d = targets[idx++];
-          return compressArtDataUrl(d.art.data, lv.max, lv.q).then(function (smaller) {
-            if (smaller && smaller.length < d.art.data.length && /^data:image\/jpeg;base64,/.test(smaller)) d.art.data = smaller;
-            if (tryPersistDiariesSilently()) return true;
-            return nextOne();
-          }, function () { return nextOne(); });
-        }
-        return nextOne();
+    return tryPersistDiariesSilently().then(function (ok) {
+      if (ok) return true;
+      var targets = [];
+      state.diaries.forEach(function (d) {
+        var a = d && d.art;
+        if (a && (a.type === 'photo' || a.type === 'ai') && typeof a.data === 'string' && a.data.length > 20000) targets.push(d);
       });
+      targets.sort(function (a, b) { return a.ts - b.ts; }); /* 오래된 일기부터 */
+      var levels = [{ max: 640, q: 0.56 }, { max: 480, q: 0.46 }];
+      if (!targets.length) return false;
+      var ti = 0, li = 0;
+      function nextOne() {
+        if (ti >= targets.length) {
+          li++;
+          ti = 0;
+          if (li >= levels.length) return Promise.resolve(false);
+        }
+        var lv = levels[li];
+        var d = targets[ti++];
+        return compressArtDataUrl(d.art.data, lv.max, lv.q).then(function (smaller) {
+          if (smaller && smaller.length < d.art.data.length && /^data:image\/jpeg;base64,/.test(smaller)) d.art.data = smaller;
+          return tryPersistDiariesSilently().then(function (ok2) {
+            if (ok2) return true;
+            return nextOne();
+          });
+        }, function () { return nextOne(); });
+      }
+      return nextOne();
     });
-    return chain;
   }
 
   function loadSettingsFromStorage() {
@@ -2318,22 +2472,41 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
    *   localStorage(DRAFT_KEY = vpd_web_draft_v1, 가능하면 백업)에 자동 저장한다.
    *   지우는 때는 ‘일기장 저장’ 성공 또는 ‘처음부터’를 누를 때뿐이다.
    * ================================================================ */
+  function isValidDraftObj(o) {
+    if (!o || typeof o !== 'object') return false;
+    if (typeof o.raw !== 'string' && typeof o.body !== 'string' && !(o.art && o.art.type)) return false;
+    return true;
+  }
+
   function parseDraftJson(str) {
     if (!str) return null;
     try {
       var o = JSON.parse(str);
-      if (!o || typeof o !== 'object') return null;
-      if (typeof o.raw !== 'string' && typeof o.body !== 'string' && !(o.art && o.art.type)) return null;
-      return o;
+      return isValidDraftObj(o) ? o : null;
     } catch (e) { return null; }
   }
 
-  function loadDraftSnapshot() {
+  /* v2.5: IndexedDB 'draft'(주 저장소) + sessionStorage/localStorage 동기 백업 중 가장 최신 초안을 고른다 */
+  function loadDraftSnapshot(idbDraft) {
+    var cands = [];
+    if (isValidDraftObj(idbDraft)) cands.push({ snap: idbDraft, src: 'idb' });
     var ss = null, ls = null;
     try { ss = window.sessionStorage ? parseDraftJson(sessionStorage.getItem(DRAFT_KEY)) : null; } catch (e) { ss = null; }
     try { ls = parseDraftJson(localStorage.getItem(DRAFT_KEY)); } catch (e2) { ls = null; }
-    /* sessionStorage 사본이 사진까지 담긴 본사본이라 우선한다 (새 탭 등으로 없을 때만 localStorage 사용) */
-    return ss || ls;
+    if (ss) cands.push({ snap: ss, src: 'session' });
+    if (ls) cands.push({ snap: ls, src: 'local' });
+    if (!cands.length) return null;
+    var best = cands[0];
+    for (var i = 1; i < cands.length; i++) {
+      var a = Number(best.snap.ts) || 0;
+      var b = Number(cands[i].snap.ts) || 0;
+      if (b > a) best = cands[i];
+    }
+    /* v2.4.4에서 남은 sessionStorage/localStorage 초안도 IndexedDB로 옮겨 둔다 */
+    if (best.src !== 'idb' && storageMode === 'idb' && idbConn) {
+      try { idbPut('draft', best.snap).catch(function () {}); } catch (e3) {}
+    }
+    return best.snap;
   }
 
   function draftHasContent(snap) {
@@ -2379,6 +2552,10 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     if (draftTimer) { clearTimeout(draftTimer); draftTimer = null; }
     try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
     try { sessionStorage.removeItem(DRAFT_KEY); } catch (e2) {}
+    /* v2.5: IndexedDB에 저장된 초안도 함께 지운다 */
+    if (storageMode === 'idb' && idbConn) {
+      try { idbDelete('draft').catch(function () {}); } catch (e3) {}
+    }
   }
 
   /* 지금 화면의 초안을 즉시 저장. 사진이 커도 try/catch로 안전하게 넘어간다 */
@@ -2389,18 +2566,22 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     try { snap = buildDraftSnapshot(); } catch (e) { return; }
     if (!draftHasContent(snap)) {
       /* 쓰던 내용이 모두 비워졌으면 지난 초안이 살아나지 않게 같이 지운다 */
-      try { localStorage.removeItem(DRAFT_KEY); } catch (e0) {}
-      try { sessionStorage.removeItem(DRAFT_KEY); } catch (e1) {}
+      clearDraftStorage();
       return;
     }
     var json;
     try { json = JSON.stringify(snap); } catch (e2) { return; }
+    /* v2.5: IndexedDB에 사진 포함 초안을 저장 — 용량 여유가 커서 사진이 커도 안전하다 */
+    if (storageMode === 'idb' && idbConn) {
+      try { idbPut('draft', snap).catch(function () {}); } catch (eIdb) {}
+    }
+    /* 새로고침·탭 복귀 순간을 위한 동기 백업(본사본) */
     var ssOk = false;
     try { sessionStorage.setItem(DRAFT_KEY, json); ssOk = true; } catch (e3) { ssOk = false; }
     try {
       localStorage.setItem(DRAFT_KEY, json);
     } catch (e4) {
-      /* localStorage가 가득 찼으면 사진만 뺀 가벼운 초안을 백업으로 남긴다 (사진은 sessionStorage 사본에 있음) */
+      /* localStorage가 가득 찼으면 사진만 뺀 가벼운 초안을 백업으로 남긴다 (IndexedDB·sessionStorage 사본에 사진이 있음) */
       try {
         var light = {}, k;
         for (k in snap) { if (Object.prototype.hasOwnProperty.call(snap, k)) light[k] = snap[k]; }
@@ -2408,7 +2589,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
         localStorage.setItem(DRAFT_KEY, JSON.stringify(light));
       } catch (e5) {}
     }
-    if (!ssOk) { /* sessionStorage를 막은 브라우저에서도 localStorage 백업은 위에서 시도했다 */ }
+    if (!ssOk) { /* sessionStorage를 막은 브라우저에서도 IndexedDB·localStorage 백업은 위에서 시도했다 */ }
   }
 
   function scheduleDraftSave() {
@@ -2418,8 +2599,8 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   }
 
   /* init()에서 저장된 초안이 있으면 입력칸·상태·단계를 그대로 되돌린다 */
-  function restoreDraftFromStorage() {
-    var snap = loadDraftSnapshot();
+  function restoreDraftFromStorage(idbDraft) {
+    var snap = loadDraftSnapshot(idbDraft);
     if (!draftHasContent(snap)) return null;
     var rawEl = $('rawText'), titleEl = $('titleInput'), bodyEl = $('bodyInput'), promptEl = $('aiCustomPrompt');
     if (rawEl) rawEl.value = String(snap.raw || '');
@@ -3246,36 +3427,112 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     });
   }
 
-  // v2.4: 폰 사진(대용량)을 메모리 부담 없이 불러온다 — objectURL 우선, 아주 오래된 브라우저만 FileReader로
-  function loadPhotoImage(file) {
+  /* v2.5: 안드로이드 사진 읽기 3단 폴백
+     1순위 createImageBitmap(file) — 빠르고 메모리 안전, EXIF 회전 자동 반영
+     2순위 FileReader.readAsDataURL(file) → Image — blob:/objectURL이 막힌 인앱 웹뷰 우회
+     3순위 URL.createObjectURL(file) → Image
+     모두 실패하면 어느 단계에서 왜 실패했는지 짧게 모아 photoDetail에 담는다 */
+  function shortErr(err) {
+    if (!err) return '알 수 없음';
+    var m = String(err.message || err.name || err).replace(/\s+/g, ' ').trim();
+    return m.length > 46 ? m.slice(0, 44) + '…' : m;
+  }
+
+  function loadImageElementFromSrc(src) {
     return new Promise(function (resolve, reject) {
       var img = new Image();
-      var objUrl = null;
-      function cleanup() { if (objUrl) { try { URL.revokeObjectURL(objUrl); } catch (e) {} objUrl = null; } }
-      img.onload = function () { cleanup(); resolve(img); };
-      img.onerror = function () { cleanup(); reject(new Error('사진을 열지 못했어요')); };
-      if (window.URL && typeof URL.createObjectURL === 'function') {
-        try { objUrl = URL.createObjectURL(file); img.src = objUrl; return; } catch (e) { objUrl = null; }
-      }
-      var reader = new FileReader();
-      reader.onerror = function () { reject(new Error('사진을 읽지 못했어요')); };
-      reader.onload = function () { img.src = String(reader.result); };
-      reader.readAsDataURL(file);
+      img.onload = function () { resolve(img); };
+      img.onerror = function () { reject(new Error('브라우저가 사진을 표시하지 못했어요')); };
+      img.src = src;
     });
+  }
+
+  function loadPhotoImage(file) {
+    var errors = [];
+    function fail(err) {
+      var e = new Error('사진을 열지 못했어요');
+      e.photoDetail = '파일 형식: ' + ((file && file.type) || '비어 있음') +
+        ' · 크기: ' + Math.max(1, Math.round(((file && file.size) || 0) / 1024)) + 'KB' +
+        ' · 단계: ' + errors.join(' → ');
+      e.cause = err;
+      throw e;
+    }
+    /* 1순위: createImageBitmap(file) */
+    var p;
+    if (typeof window.createImageBitmap === 'function') {
+      try {
+        p = window.createImageBitmap(file).then(function (bmp) {
+          if (!bmp) throw new Error('빈 이미지');
+          return bmp;
+        });
+      } catch (e0) {
+        errors.push('1 ImageBitmap: ' + shortErr(e0));
+        p = Promise.reject(e0);
+      }
+      p = p.catch(function (e1) {
+        if (!errors.length) errors.push('1 ImageBitmap: ' + shortErr(e1));
+        return Promise.reject(e1);
+      });
+    } else {
+      errors.push('1 ImageBitmap: 지원 안 함');
+      p = Promise.reject(new Error('createImageBitmap 미지원'));
+    }
+    /* 2순위: FileReader.readAsDataURL → Image */
+    p = p.catch(function () {
+      return new Promise(function (resolve, reject) {
+        var fr;
+        try { fr = new FileReader(); } catch (e2) { errors.push('2 FileReader: 지원 안 함'); reject(e2); return; }
+        fr.onerror = function () {
+          errors.push('2 FileReader: 파일을 읽지 못했어요');
+          reject(new Error('FileReader 오류'));
+        };
+        fr.onload = function () {
+          var dataUrl = String(fr.result || '');
+          if (!/^data:/.test(dataUrl)) { errors.push('2 FileReader: 읽은 내용이 비어 있어요'); reject(new Error('빈 data URL')); return; }
+          loadImageElementFromSrc(dataUrl).then(resolve, function (e3) {
+            errors.push('2 Image(data URL): ' + shortErr(e3));
+            reject(e3);
+          });
+        };
+        try { fr.readAsDataURL(file); }
+        catch (e4) { errors.push('2 FileReader: ' + shortErr(e4)); reject(e4); }
+      });
+    });
+    /* 3순위: URL.createObjectURL → Image */
+    p = p.catch(function () {
+      return new Promise(function (resolve, reject) {
+        if (!window.URL || typeof URL.createObjectURL !== 'function') {
+          errors.push('3 objectURL: 지원 안 함');
+          reject(new Error('createObjectURL 미지원'));
+          return;
+        }
+        var objUrl = null;
+        var img = new Image();
+        function cleanup() { if (objUrl) { try { URL.revokeObjectURL(objUrl); } catch (e5) {} objUrl = null; } }
+        img.onload = function () { cleanup(); resolve(img); };
+        img.onerror = function () { cleanup(); errors.push('3 Image(objectURL): 표시 실패(차단됐을 수 있어요)'); reject(new Error('objectURL 표시 실패')); };
+        try { objUrl = URL.createObjectURL(file); img.src = objUrl; }
+        catch (e6) { cleanup(); errors.push('3 objectURL: ' + shortErr(e6)); reject(e6); }
+      });
+    });
+    return p.catch(fail);
   }
 
   function handlePhotoFile(file) {
     if (!file) return;
-    // 안드로이드 파일 선택기·카메라가 MIME 형식을 비워 보내는 경우가 있어 확장자도 함께 확인한다
-    var typeOk = /^image\//.test(file.type || '');
-    var nameOk = /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(file.name || '');
-    if (!typeOk && !nameOk) { showToast('사진 파일(이미지)만 첨부할 수 있어요'); return; }
+    // v2.5: 안드로이드 content:// URI는 file.type이 ''이거나 application/octet-stream인 경우가 많다
+    //  → MIME이 비었거나 octet-stream이면 확장자·실제 디코딩(3단 로더)으로 판단한다
+    var ft = String(file.type || '').toLowerCase();
+    var typeOk = /^image\//.test(ft) || ft === '' || ft === 'application/octet-stream';
+    var nameOk = /\.(jpe?g|png|webp|gif|bmp|heic|heif|avif)$/i.test(file.name || '');
+    if (!typeOk && !nameOk) { showToast('사진 파일(이미지)만 첨부할 수 있어요 (형식: ' + (ft || '비어 있음') + ')'); return; }
     if (file.size > 25 * 1024 * 1024) { showToast('사진이 너무 커요. 25MB 이하 사진을 골라 주세요'); return; }
     showToast('사진을 불러오는 중이에요…', 1400);
     loadPhotoImage(file).then(function (img) {
       try {
-        /* v2.4.4: 1000px·0.8 → 860px·0.72 (약 70~130KB, 3배 가벼움) — 저장 공간 5MB를 더 오래 쓴다 */
+        /* v2.5: IndexedDB 대용량 저장소라 1000px·0.80으로 다시 쨍하게 (v2.4.4: 860px·0.72) */
         var dataUrl = drawToJpegDataUrl(img, PHOTO_MAX_SIDE, PHOTO_QUALITY);
+        if (img && typeof img.close === 'function') { try { img.close(); } catch (eClose) {} }
         state.art = { type: 'photo', data: dataUrl, seed: state.art && state.art.seed };
         state.aiSig = null;
         renderArtPreview();
@@ -3284,10 +3541,13 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
         if (state.currentStep === 2 && state.polished && $('bodyInput').value.trim()) setStep(3);
         persistDraftNow(); /* v2.4.4: 사진을 넣자마자 임시 저장 — 갤러리에서 돌아오며 새로고침돼도 남는다 */
       } catch (e) {
-        showToast('사진을 줄이지 못했어요. 다른 사진으로 해 보세요');
+        showToast('사진을 줄이지 못했어요. 다른 사진으로 해 보세요', 3200);
       }
-    }).catch(function () {
-      showToast('사진을 열지 못했어요. 다른 사진으로 해 보세요');
+    }).catch(function (err) {
+      /* v2.5: 어느 단계에서 왜 실패했는지 짧고 쉬운 한국어로 알려 진단할 수 있게 한다 */
+      var d = err && err.photoDetail ? err.photoDetail : '';
+      if (d) showToast('사진을 열지 못했어요 · ' + d, 6000);
+      else showToast('사진을 열지 못했어요. 다른 사진으로 해 보세요', 3200);
     });
   }
 
@@ -3770,22 +4030,25 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       art: state.art
     };
     state.diaries.unshift(diary);
-    /* v2.4.4: 임시 초안의 localStorage 사본을 잠시 비워 저장 공간을 조금 확보 (sessionStorage 사본은 유지) */
+    /* v2.4.4: 임시 초안의 localStorage 사본을 잠시 비워 저장 공간을 조금 확보 (IndexedDB·sessionStorage 사본은 유지) */
     try { localStorage.removeItem(DRAFT_KEY); } catch (e0) {}
-    if (persistDiaries({ silent: true })) { finishSaveDraftSuccess(); return; }
-    /* v2.4.4: QuotaExceededError — 오래된 사진부터 한 단계 더 압축해 자동으로 다시 저장해 본다 */
+    /* v2.5: IndexedDB 저장은 비동기(Promise) — 성공하면 초안을 지우고 내 일기장으로 */
     state.saving = true;
-    var saveBtn = $('saveBtn');
-    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '💾 저장 공간을 정리하는 중…'; }
-    showToast('저장 공간이 가득 차서 오래된 사진을 조금 줄여 다시 저장하고 있어요…', 3600);
-    rescueDiariesQuota().then(function (ok) {
-      state.saving = false;
-      if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '💾 일기장 저장'; }
-      if (ok) { finishSaveDraftSuccess(); return; }
-      /* 그래도 안 되면: 방금 넣은 일기만 되돌리고, 3 완성 화면과 임시 초안은 그대로 지켜 준다 (1 말하기로 튕기지 않음) */
-      state.diaries.shift();
-      persistDraftNow();
-      showToast('저장 공간이 가득 찼어요. 지금 쓴 일기와 사진은 화면에 그대로 있으니 ‘설정·저장’에서 백업을 받거나 오래된 일기를 지운 뒤 다시 저장해 주세요', 5600);
+    persistDiaries({ silent: true }).then(function (ok) {
+      if (ok) { state.saving = false; finishSaveDraftSuccess(); return; }
+      /* v2.4.4: QuotaExceededError — 오래된 사진부터 한 단계 더 압축해 자동으로 다시 저장해 본다 */
+      var saveBtn = $('saveBtn');
+      if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '💾 저장 공간을 정리하는 중…'; }
+      showToast('저장 공간이 가득 차서 오래된 사진을 조금 줄여 다시 저장하고 있어요…', 3600);
+      rescueDiariesQuota().then(function (ok2) {
+        state.saving = false;
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '💾 일기장 저장'; }
+        if (ok2) { finishSaveDraftSuccess(); return; }
+        /* 그래도 안 되면: 방금 넣은 일기만 되돌리고, 3 완성 화면과 임시 초안은 그대로 지켜 준다 (1 말하기로 튕기지 않음) */
+        state.diaries.shift();
+        persistDraftNow();
+        showToast('저장 공간이 가득 찼어요. 지금 쓴 일기와 사진은 화면에 그대로 있으니 ‘설정·저장’에서 백업을 받거나 오래된 일기를 지운 뒤 다시 저장해 주세요', 5600);
+      });
     });
   }
 
@@ -4478,12 +4741,14 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
         merged.sort(function (a, b) { return b.ts - a.ts; });
         var before = state.diaries;
         state.diaries = merged;
-        if (!persistDiaries()) { state.diaries = before; return; }
-        renderBook();
-        renderSettings();
-        showToast(added
-          ? '백업에서 ' + added + '장을 불러왔어요' + (skipped ? ' (이미 있는 ' + skipped + '장은 건너뜀)' : '')
-          : '이미 모든 일기가 있어요 (새로 불러온 일기 없음)', 3200);
+        persistDiaries().then(function (ok) {
+          if (!ok) { state.diaries = before; return; }
+          renderBook();
+          renderSettings();
+          showToast(added
+            ? '백업에서 ' + added + '장을 불러왔어요' + (skipped ? ' (이미 있는 ' + skipped + '장은 건너뜀)' : '')
+            : '이미 모든 일기가 있어요 (새로 불러온 일기 없음)', 3200);
+        });
       } catch (e) {
         showToast('백업 파일을 읽지 못했어요. 이 앱에서 저장한 백업 파일인지 확인해 주세요', 3200);
       }
@@ -4513,10 +4778,16 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       segBtns[i].setAttribute('aria-pressed', on ? 'true' : 'false');
     }
     var bytes = 0;
-    try { bytes = (localStorage.getItem(STORAGE_KEY) || '').length * 2; } catch (e) { bytes = 0; }
+    if (storageMode === 'idb' && idbConn) {
+      /* v2.5: IndexedDB에 저장된 일기 크기를 어림해 보여 준다 */
+      try { bytes = JSON.stringify(state.diaries).length * 2; } catch (e1) { bytes = 0; }
+    } else {
+      try { bytes = (localStorage.getItem(STORAGE_KEY) || '').length * 2; } catch (e) { bytes = 0; }
+    }
     var kb = Math.round(bytes / 1024);
     $('storageInfo').textContent = '이 브라우저에 일기 ' + state.diaries.length + '장 · 약 ' + kb + ' KB 사용 중' +
-      (state.storageOK ? '' : ' · ⚠️ 이 브라우저는 저장(localStorage)이 제한돼 있어요');
+      (storageMode === 'idb' ? ' · 대용량 저장소(IndexedDB)' : '') +
+      ((state.storageOK || storageMode === 'idb') ? '' : ' · ⚠️ 이 브라우저는 저장(localStorage)이 제한돼 있어요');
     var vp = normalizeVoiceProfile(state.settings.voiceProfile);
     var voiceBtns = document.querySelectorAll('#voiceProfileRow button[data-voice-profile]');
     for (var vi = 0; vi < voiceBtns.length; vi++) {
@@ -5783,14 +6054,11 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     loadSettingsFromStorage();
     applyTheme();
     state.seedHidden = loadSeedHidden();
-    state.diaries = mergeSeeds(loadDiaries());
+    state.diaries = [];
     state.art = { type: 'sketch', seed: randomSeed() };
 
     var today = $('todayLabel');
     if (today) today.textContent = '📅 오늘 · ' + fmtFullDate(Date.now());
-
-    /* v2.4.4: 페이지가 새로고침(안드로이드 갤러리·카메라 복귀 등)됐어도 쓰던 글·사진·단계를 그대로 되살린다 */
-    var restored = restoreDraftFromStorage();
 
     buildChips();
     buildSamples();
@@ -5803,24 +6071,41 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     if (so) so.value = state.sortOrder;
 
     updateAiPromptNote();
-    // v2.2: ‘원하는 장면’은 기본 접힘 — 내용이 이미 있으면 펼친 채로 보여 준다
-    setAiPromptOpen(restored
-      ? (!!(restored.snap && restored.snap.aiPromptOpen) || ($('aiCustomPrompt').value || '').trim() !== '')
-      : (($('aiCustomPrompt').value || '').trim() !== ''));
+    setAiPromptOpen(($('aiCustomPrompt').value || '').trim() !== '');
     renderArtPreview();
     updateBodyMeta();
     renderPreview();
     renderBook();
     renderSettings();
-    draftBootDone = true;
     switchView(setupMode ? 'settings' : 'write');
 
-    if (restored) {
-      showToast('임시 저장해 둔 이야기와 사진을 그대로 불러왔어요. 이어서 해 주세요!', 3400);
-      if (restored.step === 3) scrollTopAfterPolish();
-    } else if (!state.storageOK) {
-      showToast('이 브라우저는 저장(localStorage)이 제한돼 있어요. 시크릿 모드를 끄고 다시 열어 주세요', 3600);
-    }
+    /* v2.5: IndexedDB(toktok_diary_db_v1)를 열어 일기·초안을 불러온다.
+       IndexedDB가 비어 있으면 기존 localStorage(vpd_web_diaries_v1) 일기를 자동 이전하고,
+       IndexedDB가 막힌 극단적 환경에서는 localStorage로 자동 폴백한다 */
+    bootStorage().then(function (boot) {
+      state.diaries = mergeSeeds(boot.diaries || []);
+      /* v2.4.4: 페이지가 새로고침(안드로이드 갤러리·카메라 복귀 등)됐어도 쓰던 글·사진·단계를 그대로 되살린다 */
+      var restored = restoreDraftFromStorage(boot.draft || null);
+      /* v2.5: 초안 복원으로 바뀐 날씨·기분·그림 느낌 버튼을 다시 그린다 (buildChips는 렌더 전에 실행되므로) */
+      if (restored) buildChips();
+      // v2.2: ‘원하는 장면’은 기본 접힘 — 내용이 이미 있으면 펼친 채로 보여 준다
+      setAiPromptOpen(restored
+        ? (!!(restored.snap && restored.snap.aiPromptOpen) || ($('aiCustomPrompt').value || '').trim() !== '')
+        : (($('aiCustomPrompt').value || '').trim() !== ''));
+      renderArtPreview();
+      updateBodyMeta();
+      renderPreview();
+      renderBook();
+      renderSettings();
+      draftBootDone = true;
+      if (restored) {
+        if (!setupMode) setStep(restored.step); /* 복원한 2 만들기 / 3 완성 화면을 그대로 보여 준다 */
+        showToast('임시 저장해 둔 이야기와 사진을 그대로 불러왔어요. 이어서 해 주세요!', 3400);
+        if (restored.step === 3 && !setupMode) scrollTopAfterPolish();
+      } else if (!state.storageOK && storageMode !== 'idb') {
+        showToast('이 브라우저는 저장(localStorage)이 제한돼 있어요. 시크릿 모드를 끄고 다시 열어 주세요', 3600);
+      }
+    });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
@@ -5864,7 +6149,19 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     toggleDiaryReading: toggleDiaryReading,
     canReadAloud: canReadAloud,
     SEED_DIARIES: SEED_DIARIES,
-    SEED_IMAGES: SEED_IMAGES
+    SEED_IMAGES: SEED_IMAGES,
+    /* v2.5: 저장소·사진 로더 진단·검증용 */
+    storageInfo: function () {
+      return { mode: storageMode, dbName: IDB_DB_NAME, store: IDB_STORE_NAME, open: !!idbConn };
+    },
+    loadPhotoImage: loadPhotoImage,
+    handlePhotoFile: handlePhotoFile,
+    persistDiaries: persistDiaries,
+    clearDraftStorage: clearDraftStorage,
+    bootStorage: bootStorage,
+    idbGet: idbGet,
+    idbPut: idbPut,
+    idbDelete: idbDelete
   };
 })();
 </script>

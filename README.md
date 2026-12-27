@@ -1,4 +1,4 @@
-# 톡톡 그림일기 (v2.4.4)
+# 톡톡 그림일기 (v2.5)
 
 **말하면 그림일기 편지가 톡! 완성돼요** — 말로 이야기를 적으면 그림일기와 그림 편지로 만들어 주는 웹 앱입니다.
 
@@ -9,6 +9,15 @@
 
 - 라이브 주소: https://englshin0716-coder.github.io/voice-picture-diary/
 - 모든 기록은 이 브라우저 안에만 저장됩니다.
+
+## v2.5에서 달라진 점
+- **IndexedDB 대용량 저장소 전환 (`toktok_diary_db_v1` · object store `kv`)**: 일기 배열(`diaries`)과 임시 드래프트(`draft`, 사진 포함)를 `IndexedDB`에 저장합니다. 안드로이드 Chrome 기준 수백 MB까지 쓸 수 있어 고화질 사진·AI 그림을 수십~수백 장 넣어도 5MB `localStorage` 용량 걱정이 없습니다.
+- **기존 데이터 100% 자동 이전**: 시작(`init()`) 때 `IndexedDB`가 비어 있고 `localStorage`의 `vpd_web_diaries_v1`에 예전 일기가 있으면 자동으로 `IndexedDB`로 복사합니다. 설정(`vpd_web_settings_v1` — OpenAI 키·AI 모델·테마·음성 설정)과 숨긴 샘플(`vpd_web_seed_hidden_v1`)은 지금처럼 `localStorage`에 그대로 둡니다. v2.4.4의 임시 초안(`vpd_web_draft_v1`)도 첫 실행 때 `IndexedDB`로 옮겨 이어 씁니다.
+- **IndexedDB가 막힌 환경 폴백**: 시크릿 모드 등으로 `IndexedDB`를 쓸 수 없으면 예전처럼 `localStorage`로 자동 동작합니다.
+- **안드로이드 사진 읽기 3단 폴백**: ① `createImageBitmap(file)`(EXIF 회전 자동 반영, 빠르고 메모리 안전) → ② `FileReader.readAsDataURL(file)` → `Image` → ③ `URL.createObjectURL(file)` → `Image` 순서로 시도합니다. 모두 실패하면 “사진을 열지 못했어요 · 파일 형식: … · 크기: … · 단계: 1 ImageBitmap: … → 2 … → 3 …”처럼 어느 단계에서 왜 실패했는지 짧은 한국어 토스트로 알려 줍니다.
+- **MIME 판별 확장**: 안드로이드 `content://` URI에서 흔한 빈 `file.type`·`application/octet-stream`도 확장자와 실제 디코딩으로 받아 줍니다.
+- **화질 복원**: `IndexedDB`라 용량이 넉넉해져 첨부 사진·AI 그림을 긴 변 **1000px · 품질 0.80**으로 다시 쨍하게 저장합니다(v2.4.4: 860px·0.72).
+- v2.4.4의 자동 임시 저장·스크롤 보장, v2.4.3 썸네일, v2.4.2 짧은 화면, v2.4.1 사진 첨부 버튼, 큰 꽃 도장, 3:2 AI 그림, `톡톡 그림일기` 브랜드는 그대로입니다. 설정 화면의 저장 용량 표시도 `IndexedDB` 기준으로 바뀝니다.
 
 ## v2.4.4에서 달라진 점
 - **사진·글 자동 임시 저장 (안드로이드 갤러리/카메라 복귀 대비)**: 안드로이드 Chrome·인앱 웹뷰는 파일 선택기(갤러리·카메라)를 열었다 돌아오면 메모리 절약으로 페이지를 새로고침하는 일이 잦아, 쓰던 글·첨부 사진·날씨·기분·그림 느낌·AI 장면 입력이 통째로 날아가 `1 말하기` 처음 화면으로 돌아갔습니다. 이제 글 입력, 날씨·기분·그림 느낌 변경, 사진 첨부, AI 그림 생성, 단계 이동 때마다 `sessionStorage` + `localStorage`(`vpd_web_draft_v1`)에 자동 임시 저장하고, 다시 열리면 저장해 둔 `2 만들기`/`3 완성` 단계와 글·사진을 그대로 복원합니다(‘임시 저장해 둔 이야기와 사진을 그대로 불러왔어요’ 안내). 임시 초안은 `💾 일기장 저장` 완료 또는 `처음부터`를 누를 때만 지웁니다.
