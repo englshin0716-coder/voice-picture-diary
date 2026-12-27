@@ -1809,7 +1809,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
         <li>‘카톡용 그림 편지 보내기 (PNG)’는 그림 편지 한 장을 만들어 휴대폰 공유 창(카톡·문자 등)으로 보내요. 공유 창이 없으면 사진(PNG)으로 저장돼요.</li>
         <li>제목·버튼 글씨는 <strong>학교안심 그림일기</strong> 글꼴(한국교육학술정보원 KERIS, SIL Open Font License 1.1)을 써요. 상업적 이용·웹 탑재가 허용된 무료 글꼴이에요.</li>
       </ul>
-      <p class="fine">톡톡 그림일기 v2.4.3</p>
+      <p class="fine">톡톡 그림일기 v2.4.4</p>
     </div>
   </section>
 </main>
@@ -1939,6 +1939,12 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   var AI_MODELS = ['gpt-image-2.6-flare', 'gpt-image-2.6-sunburst', 'gpt-image-2.5-flare', 'gpt-image-2.5-sunburst'];
   function normalizeAiModel(m) { return AI_MODELS.indexOf(m) >= 0 ? m : DEFAULT_AI_MODEL; }
   var SEED_HIDDEN_KEY = 'vpd_web_seed_hidden_v1';
+  /* v2.4.4: 안드로이드 갤러리·카메라 복귀/새로고침에도 쓰던 글·사진을 잃지 않게 하는 임시 초안 키 */
+  var DRAFT_KEY = 'vpd_web_draft_v1'; /* sessionStorage(사진 포함 본사본) + localStorage(백업) 같은 이름 */
+  /* v2.4.4: 저장 용량 최적화 — 첨부 사진·AI 그림 모두 긴 변 860px · 품질 0.72 (약 70~130KB) */
+  var PHOTO_MAX_SIDE = 860;
+  var PHOTO_QUALITY = 0.72;
+  var DRAFT_SAVE_DELAY = 260;
   var APP_NAME = '톡톡 그림일기';
   var MAX_IMPORT_BYTES = 30 * 1024 * 1024;
 
@@ -2032,8 +2038,14 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     // 읽어 주기
     reading: null,
     readToken: 0,
-    readTimer: null
+    readTimer: null,
+    // v2.4.4: 저장 공간 부족 자동 복구 상태
+    saving: false
   };
+
+  /* v2.4.4: 임시 초안 상태 (안드로이드 새로고침 뒤에도 글·사진을 그대로 이어 쓰기) */
+  var draftTimer = null;
+  var draftBootDone = false;
 
   /* ================================================================
    * 1. 유틸리티
@@ -2210,7 +2222,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     return out;
   }
 
-  function persistDiaries() {
+  function persistDiaries(opts) {
     if (!state.storageOK) {
       showToast('이 브라우저에서는 저장이 제한돼 있어요(시크릿 모드 등). 창을 닫으면 사라질 수 있어요', 3200);
       return true;
@@ -2219,9 +2231,56 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state.diaries));
       return true;
     } catch (e) {
-      showToast('저장 공간이 가득 찼어요. 설정에서 백업 저장 후 오래된 일기를 지워 주세요', 3600);
+      /* v2.4.4: QuotaExceededError — 조용히 넘기지 않고 한국어로 분명히 알린다. saveDraft는 이 실패를 받아 자동 압축 재시도를 한다 */
+      if (!(opts && opts.silent)) {
+        showToast('저장 공간이 가득 찼어요. ‘설정·저장’에서 백업을 받거나 오래된 사진 일기를 지워 주세요', 4200);
+      }
       return false;
     }
+  }
+
+  /* v2.4.4: 저장 공간(약 5MB)이 가득 차면 오래된 사진·AI 그림일수록 먼저 해상도를 한 단계씩 낮춰 다시 저장해 본다 */
+  function compressArtDataUrl(dataUrl, maxSide, quality) {
+    return loadImage(dataUrl).then(function (img) {
+      try { return drawToJpegDataUrl(img, maxSide, quality); }
+      catch (e) { return null; }
+    }).catch(function () { return null; });
+  }
+
+  function tryPersistDiariesSilently() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state.diaries)); return true; }
+    catch (e) { return false; }
+  }
+
+  function rescueDiariesQuota() {
+    /* 임시 초안의 localStorage 사본을 잠시 비워 공간을 조금 확보한다 (sessionStorage 사본은 그대로) */
+    try { localStorage.removeItem(DRAFT_KEY); } catch (e0) {}
+    if (tryPersistDiariesSilently()) return Promise.resolve(true);
+    var targets = [];
+    state.diaries.forEach(function (d) {
+      var a = d && d.art;
+      if (a && (a.type === 'photo' || a.type === 'ai') && typeof a.data === 'string' && a.data.length > 20000) targets.push(d);
+    });
+    targets.sort(function (a, b) { return a.ts - b.ts; }); /* 오래된 일기부터 */
+    var levels = [{ max: 640, q: 0.56 }, { max: 480, q: 0.46 }];
+    var chain = Promise.resolve(false);
+    levels.forEach(function (lv) {
+      chain = chain.then(function (ok) {
+        if (ok) return true;
+        var idx = 0;
+        function nextOne() {
+          if (idx >= targets.length) return Promise.resolve(false);
+          var d = targets[idx++];
+          return compressArtDataUrl(d.art.data, lv.max, lv.q).then(function (smaller) {
+            if (smaller && smaller.length < d.art.data.length && /^data:image\/jpeg;base64,/.test(smaller)) d.art.data = smaller;
+            if (tryPersistDiariesSilently()) return true;
+            return nextOne();
+          }, function () { return nextOne(); });
+        }
+        return nextOne();
+      });
+    });
+    return chain;
   }
 
   function loadSettingsFromStorage() {
@@ -2249,6 +2308,140 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     else document.documentElement.setAttribute('data-theme', t);
     var metas = document.querySelectorAll('meta[name="theme-color"]');
     for (var i = 0; i < metas.length; i++) metas[i].setAttribute('content', t === 'dark' ? '#191512' : '#FBF3E4');
+  }
+
+  /* ================================================================
+   * 2-1. 임시 드래프트 (v2.4.4)
+   *   안드로이드 Chrome/인앱 웹뷰는 갤러리·카메라를 열었다 돌아오면 메모리 절약으로
+   *   페이지를 새로고침한다. 그 뒤에도 쓰던 글·사진·날씨·기분·그림 느낌·단계가
+   *   그대로 남아 있도록 sessionStorage(사진 포함 본사본)와
+   *   localStorage(DRAFT_KEY = vpd_web_draft_v1, 가능하면 백업)에 자동 저장한다.
+   *   지우는 때는 ‘일기장 저장’ 성공 또는 ‘처음부터’를 누를 때뿐이다.
+   * ================================================================ */
+  function parseDraftJson(str) {
+    if (!str) return null;
+    try {
+      var o = JSON.parse(str);
+      if (!o || typeof o !== 'object') return null;
+      if (typeof o.raw !== 'string' && typeof o.body !== 'string' && !(o.art && o.art.type)) return null;
+      return o;
+    } catch (e) { return null; }
+  }
+
+  function loadDraftSnapshot() {
+    var ss = null, ls = null;
+    try { ss = window.sessionStorage ? parseDraftJson(sessionStorage.getItem(DRAFT_KEY)) : null; } catch (e) { ss = null; }
+    try { ls = parseDraftJson(localStorage.getItem(DRAFT_KEY)); } catch (e2) { ls = null; }
+    /* sessionStorage 사본이 사진까지 담긴 본사본이라 우선한다 (새 탭 등으로 없을 때만 localStorage 사용) */
+    return ss || ls;
+  }
+
+  function draftHasContent(snap) {
+    if (!snap) return false;
+    if (String(snap.raw || '').trim() || String(snap.title || '').trim() || String(snap.body || '').trim()) return true;
+    if (String(snap.aiCustomPrompt || '').trim()) return true;
+    var art = snap.art;
+    if (art && (art.type === 'photo' || art.type === 'ai' || art.type === 'sample')) return true;
+    return false;
+  }
+
+  function buildDraftSnapshot() {
+    var rawEl = $('rawText'), titleEl = $('titleInput'), bodyEl = $('bodyInput'), promptEl = $('aiCustomPrompt');
+    var art = state.art || { type: 'sketch', seed: 1 };
+    var artSnap = { type: art.type };
+    if (art.type === 'sketch') artSnap.seed = art.seed;
+    else if (art.type === 'sample') artSnap.key = art.key;
+    else if ((art.type === 'photo' || art.type === 'ai') && art.data) {
+      artSnap.data = art.data;
+      if (art.model) artSnap.model = art.model;
+    }
+    var toggle = $('aiPromptToggle');
+    return {
+      v: 1,
+      ts: Date.now(),
+      step: state.currentStep,
+      raw: rawEl ? rawEl.value : '',
+      title: titleEl ? titleEl.value : '',
+      body: bodyEl ? bodyEl.value : '',
+      polished: !!state.polished,
+      polishedRaw: state.polishedRaw || '',
+      weather: state.weather,
+      mood: state.mood,
+      style: state.style,
+      aiCustomPrompt: promptEl ? promptEl.value : '',
+      aiPromptOpen: toggle ? toggle.getAttribute('aria-expanded') === 'true' : false,
+      aiSig: typeof state.aiSig === 'string' ? state.aiSig : null,
+      art: artSnap
+    };
+  }
+
+  function clearDraftStorage() {
+    if (draftTimer) { clearTimeout(draftTimer); draftTimer = null; }
+    try { localStorage.removeItem(DRAFT_KEY); } catch (e) {}
+    try { sessionStorage.removeItem(DRAFT_KEY); } catch (e2) {}
+  }
+
+  /* 지금 화면의 초안을 즉시 저장. 사진이 커도 try/catch로 안전하게 넘어간다 */
+  function persistDraftNow() {
+    if (!draftBootDone) return;
+    if (draftTimer) { clearTimeout(draftTimer); draftTimer = null; }
+    var snap;
+    try { snap = buildDraftSnapshot(); } catch (e) { return; }
+    if (!draftHasContent(snap)) {
+      /* 쓰던 내용이 모두 비워졌으면 지난 초안이 살아나지 않게 같이 지운다 */
+      try { localStorage.removeItem(DRAFT_KEY); } catch (e0) {}
+      try { sessionStorage.removeItem(DRAFT_KEY); } catch (e1) {}
+      return;
+    }
+    var json;
+    try { json = JSON.stringify(snap); } catch (e2) { return; }
+    var ssOk = false;
+    try { sessionStorage.setItem(DRAFT_KEY, json); ssOk = true; } catch (e3) { ssOk = false; }
+    try {
+      localStorage.setItem(DRAFT_KEY, json);
+    } catch (e4) {
+      /* localStorage가 가득 찼으면 사진만 뺀 가벼운 초안을 백업으로 남긴다 (사진은 sessionStorage 사본에 있음) */
+      try {
+        var light = {}, k;
+        for (k in snap) { if (Object.prototype.hasOwnProperty.call(snap, k)) light[k] = snap[k]; }
+        if (snap.art && (snap.art.type === 'photo' || snap.art.type === 'ai')) light.art = { type: 'sketch', seed: 1 };
+        localStorage.setItem(DRAFT_KEY, JSON.stringify(light));
+      } catch (e5) {}
+    }
+    if (!ssOk) { /* sessionStorage를 막은 브라우저에서도 localStorage 백업은 위에서 시도했다 */ }
+  }
+
+  function scheduleDraftSave() {
+    if (!draftBootDone) return;
+    if (draftTimer) clearTimeout(draftTimer);
+    draftTimer = setTimeout(function () { draftTimer = null; persistDraftNow(); }, DRAFT_SAVE_DELAY);
+  }
+
+  /* init()에서 저장된 초안이 있으면 입력칸·상태·단계를 그대로 되돌린다 */
+  function restoreDraftFromStorage() {
+    var snap = loadDraftSnapshot();
+    if (!draftHasContent(snap)) return null;
+    var rawEl = $('rawText'), titleEl = $('titleInput'), bodyEl = $('bodyInput'), promptEl = $('aiCustomPrompt');
+    if (rawEl) rawEl.value = String(snap.raw || '');
+    if (titleEl) titleEl.value = String(snap.title || '');
+    if (bodyEl) bodyEl.value = String(snap.body || '');
+    if (promptEl) promptEl.value = String(snap.aiCustomPrompt || '');
+    var w = '맑음', m = '신남', s = '크레파스', i;
+    for (i = 0; i < WEATHERS.length; i++) if (WEATHERS[i].id === snap.weather) w = snap.weather;
+    for (i = 0; i < MOODS.length; i++) if (MOODS[i].id === snap.mood) m = snap.mood;
+    if (STYLES.indexOf(snap.style) >= 0) s = snap.style;
+    state.weather = w;
+    state.mood = m;
+    state.style = s;
+    state.art = normalizeArt(snap.art);
+    state.polished = !!(snap.polished && bodyEl && bodyEl.value.trim());
+    state.polishedRaw = state.polished ? String(snap.polishedRaw || '') : '';
+    state.aiSig = (typeof snap.aiSig === 'string') ? snap.aiSig : null;
+    if (state.polished && $('editFields')) $('editFields').hidden = false;
+    var step = 2;
+    if (snap.step === 3 && state.polished && bodyEl && bodyEl.value.trim()) step = 3;
+    state.currentStep = step;
+    return { step: step, snap: snap };
   }
 
   /* ================================================================
@@ -2781,6 +2974,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       state.weather = detected;
       buildChips();
       if (state.polished) renderPreview();
+      scheduleDraftSave();
       if (!(opts && opts.silent)) {
         showToast('날씨를 ' + weatherEmoji(detected) + ' ' + detected + '(으)로 맞췄어요', 2400);
       }
@@ -2851,6 +3045,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
         renderArtPreview();
         renderPreview();
         closeQmPicker();
+        scheduleDraftSave();
       });
       wr.appendChild(b);
     });
@@ -2872,6 +3067,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
         renderArtPreview();
         renderPreview();
         closeQmPicker();
+        scheduleDraftSave();
       });
       mr.appendChild(b);
     });
@@ -2893,6 +3089,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
         buildChips();
         renderArtPreview();
         renderPreview();
+        scheduleDraftSave();
       });
       sr.appendChild(b);
     });
@@ -2926,6 +3123,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
         renderArtPreview();
         renderPreview();
         setStep(3);
+        persistDraftNow();
         showToast(sp.label + ' 샘플이 채워졌어요. 바로 카톡으로 보내 보세요!', 3000);
       });
       row.appendChild(b);
@@ -3076,13 +3274,15 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     showToast('사진을 불러오는 중이에요…', 1400);
     loadPhotoImage(file).then(function (img) {
       try {
-        var dataUrl = drawToJpegDataUrl(img, 1000, 0.8);
+        /* v2.4.4: 1000px·0.8 → 860px·0.72 (약 70~130KB, 3배 가벼움) — 저장 공간 5MB를 더 오래 쓴다 */
+        var dataUrl = drawToJpegDataUrl(img, PHOTO_MAX_SIDE, PHOTO_QUALITY);
         state.art = { type: 'photo', data: dataUrl, seed: state.art && state.art.seed };
         state.aiSig = null;
         renderArtPreview();
         renderPreview();
         showToast('사진을 그림일기에 넣었어요! 📷', 2400);
         if (state.currentStep === 2 && state.polished && $('bodyInput').value.trim()) setStep(3);
+        persistDraftNow(); /* v2.4.4: 사진을 넣자마자 임시 저장 — 갤러리에서 돌아오며 새로고침돼도 남는다 */
       } catch (e) {
         showToast('사진을 줄이지 못했어요. 다른 사진으로 해 보세요');
       }
@@ -3316,7 +3516,8 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     }).then(function (dataUrl) {
       return loadImage(dataUrl);
     }).then(function (img) {
-      return { data: drawToJpegDataUrl(img, 1024, 0.82), model: model };
+      /* v2.4.4: AI 그림도 긴 변 860px·0.72로 저장 (1536×1024 원본 → 약 70~130KB) */
+      return { data: drawToJpegDataUrl(img, PHOTO_MAX_SIDE, PHOTO_QUALITY), model: model };
     });
   }
 
@@ -3361,6 +3562,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       state.aiSig = aiCurrentSignature();
       renderArtPreview();
       renderPreview();
+      persistDraftNow();
       setAiStatus('ok', '🤖 AI 그림이 완성됐어요! 마음에 안 들면 2화면에서 다시 눌러 새로 그릴 수 있어요.');
       showToast('AI 그림 완성! 🎨');
       if (opts.goStep3) { setStep(3); showStampPop(); showToast('💮 ' + pickPraise(), 2400); }
@@ -3373,6 +3575,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
         renderPreview();
         showToast('AI 그림을 만들지 못해 내장 스케치로 완성했어요', 3200);
         setStep(3);
+        persistDraftNow();
       }
     }).then(function () {
       setAiLoading(false);
@@ -3466,6 +3669,8 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     state.aiSig = null;
     state.art = { type: 'sketch', seed: randomSeed() };
     updateBodyMeta();
+    /* v2.4.4: 임시 초안은 ‘일기장 저장’ 완료 또는 ‘처음부터’를 눌렀을 때만 지운다 */
+    clearDraftStorage();
   }
 
   function ensurePolished() {
@@ -3485,7 +3690,24 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     state.polishedRaw = raw;
     updateBodyMeta();
     renderPreview();
+    scheduleDraftSave();
     return true;
+  }
+
+  /* v2.4.4: 2 → 3 완성 이동 뒤 — 안드로이드 Chrome/인앱 웹뷰에서 글 입력칸이 포커스된 채
+     키보드가 닫히는 타이밍에 스크롤이 아래로 되돌아가는 현상까지 한 프레임 더 맨 위로 잡아 준다 */
+  function scrollTopAfterPolish() {
+    resetScrollContainers();
+    if (window.requestAnimationFrame) {
+      try {
+        requestAnimationFrame(function () {
+          resetScrollContainers();
+          requestAnimationFrame(resetScrollContainers);
+        });
+      } catch (e) { resetScrollContainers(); }
+    }
+    setTimeout(resetScrollContainers, 90);
+    setTimeout(resetScrollContainers, 320);
   }
 
   /* v2.0: ‘✨ 그림일기 만들기’ — 글 다듬기 + 선택한 그림 느낌(또는 AI 그림) 적용 후 3화면(완성)으로 이동 */
@@ -3512,11 +3734,25 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     renderArtPreview();
     renderPreview();
     setStep(3);
+    scrollTopAfterPolish(); /* v2.4.4: 3 완성의 그림·제목이 항상 화면 맨 위에 바로 보이게 */
+    persistDraftNow();
     showStampPop();
     showToast('💮 ' + pickPraise(), 2400);
   }
 
+  /* v2.4.4: 저장 성공 뒤 처리 — 초안을 지우고 내 일기장으로 */
+  function finishSaveDraftSuccess() {
+    showStampPop();
+    showToast('💮 ' + pickPraise() + ' 내 일기장에 저장했어요!', 2800);
+    resetDraft();
+    renderArtPreview();
+    setStep(1);
+    switchView('book');
+    renderSettings();
+  }
+
   function saveDraft() {
+    if (state.saving) return;
     if (!state.polished || !$('bodyInput').value.trim()) { showToast('먼저 ‘그림일기 만들기’를 눌러 주세요'); return; }
     var title = ($('titleInput').value || '').trim() || '제목 없는 그림일기';
     var body = ($('bodyInput').value || '').trim();
@@ -3534,13 +3770,23 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       art: state.art
     };
     state.diaries.unshift(diary);
-    if (!persistDiaries()) { state.diaries.shift(); return; }
-    showStampPop();
-    showToast('💮 ' + pickPraise() + ' 내 일기장에 저장했어요!', 2800);
-    resetDraft();
-    renderArtPreview();
-    setStep(1);
-    switchView('book');
+    /* v2.4.4: 임시 초안의 localStorage 사본을 잠시 비워 저장 공간을 조금 확보 (sessionStorage 사본은 유지) */
+    try { localStorage.removeItem(DRAFT_KEY); } catch (e0) {}
+    if (persistDiaries({ silent: true })) { finishSaveDraftSuccess(); return; }
+    /* v2.4.4: QuotaExceededError — 오래된 사진부터 한 단계 더 압축해 자동으로 다시 저장해 본다 */
+    state.saving = true;
+    var saveBtn = $('saveBtn');
+    if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '💾 저장 공간을 정리하는 중…'; }
+    showToast('저장 공간이 가득 차서 오래된 사진을 조금 줄여 다시 저장하고 있어요…', 3600);
+    rescueDiariesQuota().then(function (ok) {
+      state.saving = false;
+      if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '💾 일기장 저장'; }
+      if (ok) { finishSaveDraftSuccess(); return; }
+      /* 그래도 안 되면: 방금 넣은 일기만 되돌리고, 3 완성 화면과 임시 초안은 그대로 지켜 준다 (1 말하기로 튕기지 않음) */
+      state.diaries.shift();
+      persistDraftNow();
+      showToast('저장 공간이 가득 찼어요. 지금 쓴 일기와 사진은 화면에 그대로 있으니 ‘설정·저장’에서 백업을 받거나 오래된 일기를 지운 뒤 다시 저장해 주세요', 5600);
+    });
   }
 
   /* ================================================================
@@ -4672,6 +4918,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     if (finalText && (reason === 'user' || reason === 'auto') && state.view === 'write' && state.currentStep === 1) {
       syncWeatherFromText(finalText, { silent: true });
       setStep(2);
+      persistDraftNow();
       showToast('이야기를 글로 적었어요. 이제 그림을 골라 만들어 보세요!', 2800);
     } else if (finalText) {
       syncWeatherFromText(finalText, { silent: true });
@@ -4679,6 +4926,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
         state.polished = false;
         $('previewCard').hidden = true;
       }
+      persistDraftNow();
     }
   }
 
@@ -4693,6 +4941,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       state.polished = false;
       $('previewCard').hidden = true;
     }
+    scheduleDraftSave(); /* v2.4.4: 글을 고칠 때마다 잠시 뒤 자동 임시 저장 */
   }
 
   /* ================================================================
@@ -5106,12 +5355,59 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   /* ================================================================
    * 13. 화면 전환 · 이벤트 연결
    * ================================================================ */
+  /* v2.4.4: 화면을 바꿀 때마다 ‘맨 위’를 확실히 보장
+     - html { scroll-behavior: smooth; } 때문에 window.scrollTo(0,0)가 천천히 움직이다
+       안드로이드 키보드가 닫히는 타이밍에 멈춰 버려 그림이 위로 안 올라가던 문제를 막는다.
+     - 부드러운 스크롤을 잠시 끄고 즉시 맨 위로 올린 뒤, 문서·내부 스크롤 컨테이너도 모두 0으로 */
+  function resetScrollContainers() {
+    try {
+      var html = document.documentElement;
+      var body = document.body;
+      var prevH = html.style.scrollBehavior;
+      var prevB = body ? body.style.scrollBehavior : '';
+      html.style.scrollBehavior = 'auto';
+      if (body) body.style.scrollBehavior = 'auto';
+      if (window.scrollTo) {
+        try { window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); }
+        catch (e) { try { window.scrollTo(0, 0); } catch (e2) {} }
+      }
+      html.scrollTop = 0;
+      if (body) body.scrollTop = 0;
+      if (document.scrollingElement) document.scrollingElement.scrollTop = 0;
+      var boxes = document.querySelectorAll('#main, .app-main, .view.active, .step-panel, .modal-sheet, .qm-sheet');
+      for (var i = 0; i < boxes.length; i++) {
+        try { if (boxes[i].scrollTop) boxes[i].scrollTop = 0; } catch (e3) {}
+      }
+      html.style.scrollBehavior = prevH;
+      if (body) body.style.scrollBehavior = prevB;
+    } catch (e) {}
+  }
+
+  function scheduleScrollTop() {
+    resetScrollContainers();
+    if (window.requestAnimationFrame) {
+      try {
+        requestAnimationFrame(function () {
+          resetScrollContainers();
+          requestAnimationFrame(resetScrollContainers);
+        });
+      } catch (e) { resetScrollContainers(); }
+    }
+    setTimeout(resetScrollContainers, 80);
+    setTimeout(resetScrollContainers, 280);
+  }
+
   /* v2.0: 딱 3화면(1 말하기 · 2 만들기 · 3 완성) 전환 */
   function setStep(n, opts) {
     opts = opts || {};
     n = (n === 2 || n === 3) ? n : 1;
     state.currentStep = n;
     if (n !== 1) closeQmPicker();
+    /* v2.4.4: 2 → 3 등 다른 단계로 갈 때 글 입력칸 포커스를 풀어 안드로이드 키보드를 닫는다 (스크롤이 맨 위로 유지되게) */
+    if (n !== 2) {
+      var ae = document.activeElement;
+      if (ae && (ae.tagName === 'TEXTAREA' || ae.tagName === 'INPUT')) { try { ae.blur(); } catch (e0) {} }
+    }
     [1, 2, 3].forEach(function (k) {
       var panel = $('stepPanel' + k);
       if (!panel) return;
@@ -5133,9 +5429,9 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       if (raw) syncWeatherFromText(raw, { silent: true });
       renderStep2ArtThumb();
     }
-    if (!opts.noScroll) {
-      try { window.scrollTo(0, 0); } catch (e) {}
-    }
+    /* v2.4.4: 1·2·3 어느 단계로 가든 맨 위를 즉시 + 한 박자 뒤에 또 한 번 맨 위로 (2→3 완성 포함) */
+    scheduleScrollTop();
+    scheduleDraftSave();
   }
 
   function goStep(n) {
@@ -5146,7 +5442,8 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
         var raw = ($('rawText').value || '').trim();
         if (raw) { onPolish(); return; }
         showToast('먼저 오늘 이야기를 말하거나 예시를 골라 주세요');
-        setStep(1);
+        /* v2.4.4: 이야기가 없다고 ‘1 말하기’로 튕겨 보내지 않고 지금 화면(사진·입력 내용)에 그대로 머문다 */
+        if (state.currentStep === 1) setStep(1);
         return;
       }
     }
@@ -5228,7 +5525,8 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       showToast('처음부터 새로 써 볼게요', 2000);
     });
     // v2.4.1: ‘사진 바꾸기’ — 실기기에서 검증된 버튼 클릭 → input.click() 방식으로 복원
-    $('changePhotoBtn').addEventListener('click', function () { $('changePhotoInput').click(); });
+    // v2.4.4: 갤러리·카메라가 열려 페이지가 새로고침돼도 남도록 열기 직전에 초안을 즉시 저장
+    $('changePhotoBtn').addEventListener('click', function () { persistDraftNow(); $('changePhotoInput').click(); });
     // 그림 장면 입력칸의 ‘🎤 말로 입력’ 마이크
     $('promptMicBtn').addEventListener('click', function () {
       if (promptSpeech.wantListen) stopPromptListening('user');
@@ -5240,13 +5538,14 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     $('rawText').addEventListener('input', onRawInput);
     $('rawText').addEventListener('change', function () {
       syncWeatherFromText(this.value, { silent: false });
+      scheduleDraftSave();
     });
-    $('titleInput').addEventListener('input', function () { renderPreview(); });
-    $('bodyInput').addEventListener('input', function () { updateBodyMeta(); renderPreview(); });
+    $('titleInput').addEventListener('input', function () { renderPreview(); scheduleDraftSave(); });
+    $('bodyInput').addEventListener('input', function () { updateBodyMeta(); renderPreview(); scheduleDraftSave(); });
 
     // 그림
     // v2.4.1: ‘사진 첨부’·‘사진 바꾸기’ — 실기기에서 검증된 <button> 클릭 → <input type=file>.click() 방식으로 복원 (겹친 label 제거)
-    $('photoBtn').addEventListener('click', function () { $('photoInput').click(); });
+    $('photoBtn').addEventListener('click', function () { persistDraftNow(); $('photoInput').click(); });
     function onPhotoInputChange() {
       var f = this.files && this.files[0];
       this.value = ''; // 같은 사진을 다시 골라도 change가 다시 오도록 초기화
@@ -5258,12 +5557,14 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       state.art = { type: 'sketch', seed: randomSeed() };
       renderArtPreview();
       renderPreview();
+      scheduleDraftSave();
       showToast('새 그림을 그려 봤어요 🖌️');
     });
     $('removeArtBtn').addEventListener('click', function () {
       state.art = { type: 'sketch', seed: randomSeed() };
       renderArtPreview();
       renderPreview();
+      scheduleDraftSave();
       showToast('내장 스케치로 바꿨어요');
     });
     // v2.4.3: 2화면 썸네일 카드의 ‘🗑️ 빼기’ — 첨부한 사진·AI 그림을 빼고 내장 스케치로
@@ -5271,6 +5572,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       state.art = { type: 'sketch', seed: randomSeed() };
       renderArtPreview();
       renderPreview();
+      scheduleDraftSave();
       showToast('내장 스케치로 바꿨어요');
     });
     $('aiDrawBtn').addEventListener('click', onAiDraw);
@@ -5286,6 +5588,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       updateAiPromptNote();
       var hint = $('aiHint');
       if (hint) hint.textContent = aiHintText();
+      scheduleDraftSave();
     });
     // 듣는 중에 사용자가 입력칸을 직접 고치면, 고친 내용을 새 밑글로 삼아 그 뒤에 이어 붙인다
     $('aiCustomPrompt').addEventListener('input', function () {
@@ -5461,7 +5764,12 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       if (document.hidden && state.wantListen) stopListening('user');
       if (document.hidden && promptSpeech.wantListen) stopPromptListening('user');
       if (document.hidden && state.reading) stopReading();
+      /* v2.4.4: 갤러리·카메라를 여느라 화면이 가려지는 순간 초안을 즉시 저장 */
+      if (document.hidden) persistDraftNow();
     });
+    /* v2.4.4: 페이지가 메모리에서 버려지거나 닫히기 직전에도 초안을 즉시 저장 */
+    window.addEventListener('pagehide', function () { persistDraftNow(); });
+    window.addEventListener('beforeunload', function () { persistDraftNow(); });
   }
 
   /* ================================================================
@@ -5481,6 +5789,9 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
     var today = $('todayLabel');
     if (today) today.textContent = '📅 오늘 · ' + fmtFullDate(Date.now());
 
+    /* v2.4.4: 페이지가 새로고침(안드로이드 갤러리·카메라 복귀 등)됐어도 쓰던 글·사진·단계를 그대로 되살린다 */
+    var restored = restoreDraftFromStorage();
+
     buildChips();
     buildSamples();
     initSpeechNotice();
@@ -5493,15 +5804,21 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
 
     updateAiPromptNote();
     // v2.2: ‘원하는 장면’은 기본 접힘 — 내용이 이미 있으면 펼친 채로 보여 준다
-    setAiPromptOpen(($('aiCustomPrompt').value || '').trim() !== '');
+    setAiPromptOpen(restored
+      ? (!!(restored.snap && restored.snap.aiPromptOpen) || ($('aiCustomPrompt').value || '').trim() !== '')
+      : (($('aiCustomPrompt').value || '').trim() !== ''));
     renderArtPreview();
     updateBodyMeta();
     renderPreview();
     renderBook();
     renderSettings();
+    draftBootDone = true;
     switchView(setupMode ? 'settings' : 'write');
 
-    if (!state.storageOK) {
+    if (restored) {
+      showToast('임시 저장해 둔 이야기와 사진을 그대로 불러왔어요. 이어서 해 주세요!', 3400);
+      if (restored.step === 3) scrollTopAfterPolish();
+    } else if (!state.storageOK) {
       showToast('이 브라우저는 저장(localStorage)이 제한돼 있어요. 시크릿 모드를 끄고 다시 열어 주세요', 3600);
     }
   }
