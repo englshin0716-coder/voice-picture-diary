@@ -956,7 +956,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
 .tertiary-row .ai-hint { flex: 1 1 100%; text-align: left; font-size: 11.5px; }
 
 /* 3화면 */
-.step3-card { padding: 8px 13px 6px; margin-bottom: 5px; }
+.step3-card { padding: 7px 12px 5px; margin-bottom: 4px; }
 .step3-card .diary-meta { margin-bottom: 5px; }
 .step3-card .diary-art {
   margin-bottom: 5px;
@@ -976,18 +976,19 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
   border-radius: 12px;
   display: block;
 }
-.step3-card .diary-title { font-size: 19px; margin: 1px 0 4px; }
+.step3-card .diary-title { font-size: 19px; margin: 0 0 3px; }
 .step3-card .diary-body {
-  font-size: 15px; line-height: 28px; padding: 2px 2px 2px;
-  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 27px, var(--rule) 27px, var(--rule) 28px);
+  font-size: 18px; font-weight: 700; line-height: 31px; letter-spacing: -0.01em;
+  padding: 2px 1px 2px;
+  background-image: repeating-linear-gradient(to bottom, transparent 0, transparent 30px, var(--rule) 30px, var(--rule) 31px);
   background-position: 0 2px;
 }
 .step3-card .diary-foot { display: none; }
-.step3-badge { margin: 0 0 4px; min-height: 0; justify-content: center; }
+.step3-badge { margin: 0 0 3px; min-height: 0; justify-content: center; }
 .step3-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-.step3-actions .btn { min-height: 50px; padding: 0 6px; font-size: 15px; border-radius: 16px; }
-.step3-read.btn.big { margin-top: 6px; min-height: 48px; }
-.step3-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 2px; margin-top: 4px; }
+.step3-actions .btn { min-height: 48px; padding: 0 6px; font-size: 15px; border-radius: 16px; }
+.step3-read.btn.big { margin-top: 4px; min-height: 48px; }
+.step3-links { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 2px; margin-top: 2px; }
 .step3-links .link-btn { min-height: 32px; padding: 4px 5px; }
 
 /* ============ 15. 작은 화면 보정 ============ */
@@ -3146,7 +3147,7 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       var bodyFont = 40, lineH = 86, lines = [];
       for (; bodyFont >= 22; bodyFont -= 2) {
         lineH = Math.min(86, Math.round(bodyFont * 2.15));
-        ctx.font = canvasFont('500', bodyFont);
+        ctx.font = canvasFont('700', bodyFont);
         lines = [];
         for (var pi = 0; pi < paras.length; pi++) {
           var para = paras[pi].replace(/\s+/g, ' ').trim();
@@ -3160,10 +3161,10 @@ select.full-select { display: block; min-height: 48px; margin-top: 0; }
       var maxLines = Math.max(1, Math.floor((bottomLimit - firstBase) / lineH) + 1);
       if (lines.length > maxLines) {
         lines = lines.slice(0, maxLines);
-        ctx.font = canvasFont('500', bodyFont);
+        ctx.font = canvasFont('700', bodyFont);
         lines[maxLines - 1] = ellipsizeLine(ctx, lines[maxLines - 1], maxW);
       }
-      ctx.font = canvasFont('500', bodyFont);
+      ctx.font = canvasFont('700', bodyFont);
       ctx.textAlign = 'left';
       for (var li = 0; li < lines.length; li++) {
         var by = firstBase + li * lineH;
